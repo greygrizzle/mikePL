@@ -30,60 +30,13 @@ import {
   setDziennikUstawEnabled,
 } from "../dziennikUstaw";
 import { SEJM_ELI_API_BASE, SejmEliError, type EliActDetails } from "../../sejmEli";
+import { legalSourceDb } from "./legalSourceDb";
 
-type Row = { user_id: string; org_id: string | null; enabled: boolean };
-
-/** Just enough of supabase-js for the connection table. */
-function fakeDb(rows: Row[] = [], failure?: { code: string }) {
-  const filtersOf = () => {
-    const filters: ((row: Row) => boolean)[] = [];
-    const chain = {
-      eq(column: keyof Row, value: unknown) {
-        filters.push((row) => row[column] === value);
-        return chain;
-      },
-      filter(column: keyof Row, op: "eq" | "is", value: unknown) {
-        filters.push((row) => (op === "is" ? row[column] === null : row[column] === value));
-        return chain;
-      },
-      matches: (row: Row) => filters.every((filter) => filter(row)),
-    };
-    return chain;
-  };
-  const db = {
-    from(table: string) {
-      expect(table).toBe("user_dziennik_ustaw_connections");
-      return {
-        select() {
-          const chain = filtersOf();
-          return Object.assign(chain, {
-            maybeSingle: async () =>
-              failure
-                ? { data: null, error: failure }
-                : { data: rows.find(chain.matches) ?? null, error: null },
-          });
-        },
-        async upsert(row: Row) {
-          const existing = rows.find(
-            (item) => item.user_id === row.user_id && item.org_id === row.org_id,
-          );
-          if (existing) existing.enabled = row.enabled;
-          else rows.push({ user_id: row.user_id, org_id: row.org_id, enabled: row.enabled });
-          return { error: null };
-        },
-        delete() {
-          const chain = filtersOf();
-          return Object.assign(chain, {
-            then(resolve: (value: { error: null }) => void) {
-              for (let i = rows.length - 1; i >= 0; i--) if (chain.matches(rows[i])) rows.splice(i, 1);
-              resolve({ error: null });
-            },
-          });
-        },
-      };
-    },
-  };
-  return db as unknown as Db;
+function fakeDb(
+  rows: Parameters<typeof legalSourceDb>[1] = [],
+  failure?: { code: string },
+): Db {
+  return legalSourceDb("dziennik_ustaw", rows, failure);
 }
 
 const personal = { userId: "user-1", orgId: null };
@@ -128,6 +81,7 @@ describe("Dziennik Ustaw connection", () => {
     const db = fakeDb([
       { user_id: "user-1", org_id: null, enabled: true },
       { user_id: "user-1", org_id: "org-1", enabled: false },
+      { user_id: "user-2", org_id: null, source: "saos", enabled: true },
     ]);
     const tools = await buildDziennikUstawTools(personal, db);
     expect(tools).toBe(DZIENNIK_USTAW_TOOLS);

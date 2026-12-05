@@ -58,10 +58,11 @@ export {
 } from "./user.courtlistener";
 
 export {
-    dziennikUstawConnectorStatus,
-    removeDziennikUstaw,
-    setDziennikUstawEnabled,
-} from "./user.dziennikUstaw";
+    LEGAL_SOURCE_ROUTES,
+    legalSourceConnectorStatus,
+    removeLegalSource,
+    setLegalSourceEnabled,
+} from "./user.legalSources";
 
 // Per-user settings are user-domain data that other
 // modules (chat, project-chat, word-chat, tabular, models, source-documents)

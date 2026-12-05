@@ -32,6 +32,11 @@ import {
   buildDziennikUstawTools,
   hasDziennikUstawTools,
 } from "../../../lib/integrations/dziennikUstaw";
+import {
+  SAOS_SYSTEM_PROMPT,
+  buildSaosTools,
+  hasSaosTools,
+} from "../../../lib/integrations/saos";
 import { COURTLISTENER_TOOLS } from "./tools/courtlistenerTools";
 import { createProviderWebSearchTracker } from "./tools/providerWebSearch";
 import {
@@ -480,6 +485,7 @@ export async function runLLMStream(params: {
         ...(await buildGoogleDriveTools(owner, db)),
         ...(await buildGoogleWorkspaceTools(owner, db)),
         ...(await buildDziennikUstawTools(owner, db)),
+        ...(await buildSaosTools(owner, db)),
       ];
     })());
   // A subagent's approvals pause its answer, which puts them to the user.
@@ -561,6 +567,7 @@ export async function runLLMStream(params: {
         ]
       : []),
     ...(hasDziennikUstawTools(connectorTools) ? [DZIENNIK_USTAW_SYSTEM_PROMPT] : []),
+    ...(hasSaosTools(connectorTools) ? [SAOS_SYSTEM_PROMPT] : []),
     ...(subagentRuns ? [delegateSystemPrompt(subagentDefaults)] : []),
   ].join("\n\n");
   const chatMessages: LlmMessage[] = rawMsgs

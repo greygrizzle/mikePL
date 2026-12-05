@@ -1653,28 +1653,37 @@ export async function deleteCourtListenerConnectorToken(
 }
 
 // ---------------------------------------------------------------------------
-// Dziennik Ustaw (Polish Journal of Laws) connector: a switch per workspace.
-// The Sejm ELI API it reads needs no key.
+// Public Polish legal sources as connectors: Dziennik Ustaw (Journal of Laws)
+// and SAOS (court judgments). A switch per workspace; neither needs a key.
 // ---------------------------------------------------------------------------
 
-export type DziennikUstawConnectorStatus =
-    import("@mike/contracts").DziennikUstawConnectorStatus;
+export type LegalSourceConnectorStatus =
+    import("@mike/contracts").LegalSourceConnectorStatus;
 
-export async function getDziennikUstawConnector(
+/** A legal source's path under /user/integrations/. */
+export type LegalSourceId = "dziennik-ustaw" | "saos";
+
+function legalSourcePath(source: LegalSourceId, workspace?: string): string {
+    return connectorPath(`/user/integrations/${source}`, workspace);
+}
+
+export async function getLegalSourceConnector(
+    source: LegalSourceId,
     workspace?: string,
-): Promise<DziennikUstawConnectorStatus> {
-    return apiRequest<DziennikUstawConnectorStatus>(
-        "settings.connectors", connectorPath("/user/integrations/dziennik-ustaw", workspace),
+): Promise<LegalSourceConnectorStatus> {
+    return apiRequest<LegalSourceConnectorStatus>(
+        "settings.connectors", legalSourcePath(source, workspace),
     );
 }
 
-/** Switches the connector on or off, adding it to the workspace on first use. */
-export async function setDziennikUstawConnectorEnabled(
+/** Switches the source on or off, adding it to the workspace on first use. */
+export async function setLegalSourceConnectorEnabled(
+    source: LegalSourceId,
     enabled: boolean,
     workspace?: string,
-): Promise<DziennikUstawConnectorStatus> {
-    return apiRequest<DziennikUstawConnectorStatus>(
-        "settings.connectors", connectorPath("/user/integrations/dziennik-ustaw", workspace),
+): Promise<LegalSourceConnectorStatus> {
+    return apiRequest<LegalSourceConnectorStatus>(
+        "settings.connectors", legalSourcePath(source, workspace),
         {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -1683,12 +1692,13 @@ export async function setDziennikUstawConnectorEnabled(
     );
 }
 
-/** Removes the connector from the workspace, so it is offered in Discover again. */
-export async function removeDziennikUstawConnector(
+/** Removes the source from the workspace, so it is offered in Discover again. */
+export async function removeLegalSourceConnector(
+    source: LegalSourceId,
     workspace?: string,
-): Promise<DziennikUstawConnectorStatus> {
-    return apiRequest<DziennikUstawConnectorStatus>(
-        "settings.connectors", connectorPath("/user/integrations/dziennik-ustaw", workspace),
+): Promise<LegalSourceConnectorStatus> {
+    return apiRequest<LegalSourceConnectorStatus>(
+        "settings.connectors", legalSourcePath(source, workspace),
         { method: "DELETE" },
     );
 }

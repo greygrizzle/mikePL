@@ -24,6 +24,8 @@
   optional bulk data
 - [Dziennik Ustaw integration](dziennik-ustaw.md) — Polish legislation from
   the Journal of Laws and Monitor Polski, with verified quotes
+- [SAOS integration](saos.md) — Polish court judgments from SAOS, with
+  verified quotes
 - [Web search](web-search.md) — provider search and search services, page
   reading, keys, and safety
 - [Subagents](subagents.md) — delegated tasks, what they may do, approvals,

@@ -20,6 +20,7 @@ Website: [mikeoss.com](https://mikeoss.com)
 - Organize projects, folders, and a document library
 - Verify citations and research US case law with CourtListener
 - Research Polish legislation in Dziennik Ustaw and Monitor Polski
+- Research Polish court judgments in SAOS
 - Work from Microsoft Word with the task-pane add-in
 - Run supported language models locally through Ollama
 
@@ -112,9 +113,31 @@ Ustaw > Add**. While it is on, the assistant can:
 
 Acts can be named by ELI path (`DU/2024/1061`) or citation
 (`Dz. U. z 2024 r. poz. 1061`). Existing deployments must apply
-`backend/migrations/20261205_01_dziennik_ustaw_connections.sql`, and the
+`backend/migrations/20261205_01_legal_source_connections.sql`, and the
 backend needs HTTPS access to `api.sejm.gov.pl`. See the
 [Dziennik Ustaw guide](docs/dziennik-ustaw.md) for details.
+
+## Polish case law (SAOS)
+
+The assistant can research Polish court judgments in
+[SAOS](https://www.saos.org.pl) (*System Analizy Orzeczeń Sądowych*), a
+public database of judgments of the common courts, the Supreme Court, the
+Constitutional Tribunal and the National Appeal Chamber (KIO). No account or
+API key is needed.
+
+Turn it on per workspace under **Settings > Connectors > Discover > SAOS >
+Add**. While it is on, the assistant can:
+
+- search judgments by Polish terms, case number (*sygnatura*), court, judge,
+  keywords, legal basis (`art. 448 k.c.`), cited act, judgment type and date;
+- read a judgment's full text, with its reasons and dissenting opinions, and
+  quote it with citations verified word for word, which open in the source
+  panel with links to SAOS and the original publisher.
+
+SAOS's Supreme Court, Constitutional Tribunal and KIO records end several
+years ago, and it has no administrative court judgments. It uses the same
+migration as Dziennik Ustaw, and the backend needs HTTPS access to
+`www.saos.org.pl`. See the [SAOS guide](docs/saos.md) for details.
 
 ## Repository
 
@@ -138,6 +161,7 @@ backend needs HTTPS access to `api.sejm.gov.pl`. See the
 - [Google Workspace: Drive, Gmail, and Calendar](docs/google-workspace.md)
 - [CourtListener integration](docs/courtlistener.md)
 - [Dziennik Ustaw integration](docs/dziennik-ustaw.md)
+- [SAOS integration](docs/saos.md)
 - [Microsoft Word add-in](word-addin/README.md)
 - [Tamper-evident exports](docs/tamper-evident-exports.md)
 - [Safe local testing](docs/safe-local-testing.md)

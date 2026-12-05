@@ -90,9 +90,10 @@ import {
     courtListenerConnectorStatus,
     setCourtListenerEnabled,
     setCourtListenerToken,
-    dziennikUstawConnectorStatus,
-    removeDziennikUstaw,
-    setDziennikUstawEnabled,
+    LEGAL_SOURCE_ROUTES,
+    legalSourceConnectorStatus,
+    removeLegalSource,
+    setLegalSourceEnabled,
 } from "./user.service";
 import {
     deletePrivateMemories,
@@ -1461,54 +1462,62 @@ userRouter.delete(
 );
 
 // ---------------------------------------------------------------------------
-// Dziennik Ustaw (Polish Journal of Laws): only a switch per workspace; the
-// Sejm ELI API needs no key.
+// Public legal sources: Dziennik Ustaw (Polish Journal of Laws) and SAOS
+// (Polish court judgments). Only a switch per workspace; neither needs a key.
 // ---------------------------------------------------------------------------
 
-// GET /user/integrations/dziennik-ustaw
-userRouter.get(
-    "/integrations/dziennik-ustaw",
-    requireAuth,
-    asyncRoute(async (req, res) => {
-        const owner = await connectorOwner(req, res);
-        if (!owner) return;
-        res.json(
-            await dziennikUstawConnectorStatus(createServerSupabase(), owner),
-        );
-    }),
-);
+for (const { path, source } of LEGAL_SOURCE_ROUTES) {
+    // GET /user/integrations/dziennik-ustaw | /user/integrations/saos
+    userRouter.get(
+        `/integrations/${path}`,
+        requireAuth,
+        asyncRoute(async (req, res) => {
+            const owner = await connectorOwner(req, res);
+            if (!owner) return;
+            res.json(
+                await legalSourceConnectorStatus(
+                    createServerSupabase(),
+                    owner,
+                    source,
+                ),
+            );
+        }),
+    );
 
-// PATCH /user/integrations/dziennik-ustaw — { enabled }. Adds the connector
-// to the workspace on first use.
-userRouter.patch(
-    "/integrations/dziennik-ustaw",
-    requireAuth,
-    asyncRoute(async (req, res) => {
-        const parsed = readBooleanBodyField(req.body, "enabled");
-        if (!parsed.ok)
-            return void res.status(400).json({ detail: parsed.detail });
-        const owner = await connectorOwner(req, res);
-        if (!owner) return;
-        res.json(
-            await setDziennikUstawEnabled(
-                createServerSupabase(),
-                owner,
-                parsed.value,
-            ),
-        );
-    }),
-);
+    // PATCH — { enabled }. Adds the source to the workspace on first use.
+    userRouter.patch(
+        `/integrations/${path}`,
+        requireAuth,
+        asyncRoute(async (req, res) => {
+            const parsed = readBooleanBodyField(req.body, "enabled");
+            if (!parsed.ok)
+                return void res.status(400).json({ detail: parsed.detail });
+            const owner = await connectorOwner(req, res);
+            if (!owner) return;
+            res.json(
+                await setLegalSourceEnabled(
+                    createServerSupabase(),
+                    owner,
+                    source,
+                    parsed.value,
+                ),
+            );
+        }),
+    );
 
-// DELETE /user/integrations/dziennik-ustaw — back to Discover.
-userRouter.delete(
-    "/integrations/dziennik-ustaw",
-    requireAuth,
-    asyncRoute(async (req, res) => {
-        const owner = await connectorOwner(req, res);
-        if (!owner) return;
-        res.json(await removeDziennikUstaw(createServerSupabase(), owner));
-    }),
-);
+    // DELETE — back to Discover.
+    userRouter.delete(
+        `/integrations/${path}`,
+        requireAuth,
+        asyncRoute(async (req, res) => {
+            const owner = await connectorOwner(req, res);
+            if (!owner) return;
+            res.json(
+                await removeLegalSource(createServerSupabase(), owner, source),
+            );
+        }),
+    );
+}
 
 // POST /user/mcp-connectors/:connectorId/refresh-tools
 userRouter.post(

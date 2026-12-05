@@ -18,10 +18,11 @@ enter: **Add** switches it on for the selected workspace. It then appears
 under **Installed**, where its switch turns it off or on again, and
 **Manage > Remove** returns it to **Discover**.
 
-The switch is stored in `user_dziennik_ustaw_connections`, one row per person
-per workspace (`org_id` null for Personal), tied to the person's membership
-like the other connections. Existing deployments must apply
-`backend/migrations/20261205_01_dziennik_ustaw_connections.sql`; fresh
+The switch is stored in `user_legal_source_connections` with source
+`dziennik_ustaw`, one row per person per workspace (`org_id` null for
+Personal), tied to the person's membership like the other connections. The
+same table holds the [SAOS](saos.md) switch. Existing deployments must apply
+`backend/migrations/20261205_01_legal_source_connections.sql`; fresh
 installations already include the table in `backend/schema.sql`. On a
 database without the table, the connector's tools are simply not offered.
 

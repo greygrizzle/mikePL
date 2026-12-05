@@ -373,7 +373,8 @@ PR snapshot (`54d067d3`), so their assertions characterize existing behavior.
 ### Provider-backed source documents
 
 A source that is read from a provider rather than uploaded (CourtListener case
-law, Legal Data Hunter documents, Dziennik Ustaw acts) is a *source provider* in
+law, Legal Data Hunter documents, Dziennik Ustaw acts, SAOS judgments) is a
+*source provider* in
 `modules/source-documents/`:
 
 - `sourceDocuments.types.ts` defines `SourceProvider`: which opaque document
@@ -401,7 +402,8 @@ law, Legal Data Hunter documents, Dziennik Ustaw acts) is a *source provider* in
   `sourceDocuments.dziennikUstaw.ts` owns `eli:*` ids, recognises act texts
   read by the native Dziennik Ustaw connector (its call records carry a
   connector id no MCP server can have) and reads an act again from the public
-  Sejm ELI API.
+  Sejm ELI API; `sourceDocuments.saos.ts` does the same for `saos:*` ids,
+  judgments read by the native SAOS connector, from the public SAOS API.
 
 The chat engine consumes providers only through the facade. A source a
 provider recognises in a connector result is registered for the request by

@@ -6,19 +6,23 @@
 // which becomes a citable source for the rest of the request (see
 // modules/source-documents/sourceDocuments.dziennikUstaw.ts).
 //
-// The API needs no key, so the connector is only a switch per workspace,
-// kept in user_dziennik_ustaw_connections: off until the person adds it.
+// The API needs no key, so the connector is only a switch per workspace
+// (lib/integrations/legalSourceConnections.ts): off until the person adds it.
 // Calls reuse the MCP tool event shape, so the chat shows them as connector
 // calls without a new event type.
 
-import type { DziennikUstawConnectorStatus, McpToolEvent } from "@mike/contracts";
+import type { LegalSourceConnectorStatus, McpToolEvent } from "@mike/contracts";
 import type { ConnectorOwner } from "../connectorOwner";
-import { workspaceFilter } from "../connectorOwner";
 import { withKind } from "../appError";
 import { reportError } from "../observability/sentry";
 import { schemaOutOfDateCode } from "../schemaOutOfDate";
 import { createServerSupabase, type Db } from "../supabase";
 import type { McpToolCallResult } from "../mcp/types";
+import {
+  legalSourceStatus,
+  removeLegalSource,
+  setLegalSourceEnabled,
+} from "./legalSourceConnections";
 import {
   ELI_PUBLISHERS,
   SEJM_ELI_API_BASE,
@@ -52,7 +56,6 @@ export const DZIENNIK_USTAW_TOOL_NAMES = {
 /** Characters of an act's text the read tool hands the model at once. */
 export const DZIENNIK_USTAW_TEXT_PREVIEW_CHARS = 30_000;
 
-const TABLE = "user_dziennik_ustaw_connections";
 const CONSOLIDATED_TEXTS = "Inf. o tekście jednolitym";
 const AMENDING_ACTS = "Akty zmieniające";
 const UNTRUSTED_NOTE =
@@ -66,64 +69,28 @@ export function isDziennikUstawTool(name: string): boolean {
 // The switch, per workspace
 // ---------------------------------------------------------------------------
 
-type ConnectionRow = { enabled: boolean | null };
-
-async function loadConnection(
-  owner: ConnectorOwner,
-  db: Db,
-): Promise<ConnectionRow | null> {
-  const { data, error } = await db
-    .from(TABLE)
-    .select("enabled")
-    .eq("user_id", owner.userId)
-    .filter(...workspaceFilter(owner))
-    .maybeSingle();
-  if (error) throw error;
-  return (data as ConnectionRow | null) ?? null;
-}
-
-function statusOf(row: ConnectionRow | null): DziennikUstawConnectorStatus {
-  return { installed: !!row, enabled: !!row && row.enabled !== false };
-}
-
-export async function dziennikUstawConnectorStatus(
+export function dziennikUstawConnectorStatus(
   owner: ConnectorOwner,
   db: Db = createServerSupabase(),
-): Promise<DziennikUstawConnectorStatus> {
-  return statusOf(await loadConnection(owner, db));
+): Promise<LegalSourceConnectorStatus> {
+  return legalSourceStatus(owner, "dziennik_ustaw", db);
 }
 
 /** Adds the connector to the workspace (on first use) and sets its switch. */
-export async function setDziennikUstawEnabled(
+export function setDziennikUstawEnabled(
   owner: ConnectorOwner,
   enabled: boolean,
   db: Db = createServerSupabase(),
-): Promise<DziennikUstawConnectorStatus> {
-  const { error } = await db.from(TABLE).upsert(
-    {
-      user_id: owner.userId,
-      org_id: owner.orgId,
-      enabled,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,org_id" },
-  );
-  if (error) throw error;
-  return dziennikUstawConnectorStatus(owner, db);
+): Promise<LegalSourceConnectorStatus> {
+  return setLegalSourceEnabled(owner, "dziennik_ustaw", enabled, db);
 }
 
 /** Removes the connector from the workspace; it is offered in Discover again. */
-export async function removeDziennikUstaw(
+export function removeDziennikUstaw(
   owner: ConnectorOwner,
   db: Db = createServerSupabase(),
-): Promise<DziennikUstawConnectorStatus> {
-  const { error } = await db
-    .from(TABLE)
-    .delete()
-    .eq("user_id", owner.userId)
-    .filter(...workspaceFilter(owner));
-  if (error) throw error;
-  return { installed: false, enabled: false };
+): Promise<LegalSourceConnectorStatus> {
+  return removeLegalSource(owner, "dziennik_ustaw", db);
 }
 
 // ---------------------------------------------------------------------------
@@ -247,8 +214,8 @@ export async function buildDziennikUstawTools(
   db: Db = createServerSupabase(),
 ): Promise<unknown[]> {
   try {
-    const row = await loadConnection(owner, db);
-    return row && row.enabled !== false ? DZIENNIK_USTAW_TOOLS : [];
+    const { enabled } = await dziennikUstawConnectorStatus(owner, db);
+    return enabled ? DZIENNIK_USTAW_TOOLS : [];
   } catch (error) {
     // A database that predates the table has nobody to offer the tools to.
     if (schemaOutOfDateCode(error)) return [];
@@ -482,8 +449,7 @@ export async function executeDziennikUstawToolCall(
   signal?: AbortSignal,
 ): Promise<McpToolCallResult> {
   try {
-    const row = await loadConnection(owner, db);
-    if (!row || row.enabled === false) {
+    if (!(await dziennikUstawConnectorStatus(owner, db)).enabled) {
       throw new DziennikUstawInputError(
         "Dziennik Ustaw is turned off in Settings → Connectors.",
       );

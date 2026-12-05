@@ -9,6 +9,7 @@ import type { ExternalSource, SourceDocument } from "../../lib/sourceDocuments";
 import { courtlistenerSourceProvider } from "./sourceDocuments.courtlistener";
 import { dziennikUstawSourceProvider } from "./sourceDocuments.dziennikUstaw";
 import { legalDataHunterSourceProvider } from "./sourceDocuments.legalDataHunter";
+import { saosSourceProvider } from "./sourceDocuments.saos";
 import type {
   SourceDocumentResult,
   SourceProvider,
@@ -19,6 +20,7 @@ export const SOURCE_PROVIDERS: readonly SourceProvider[] = [
   courtlistenerSourceProvider,
   legalDataHunterSourceProvider,
   dziennikUstawSourceProvider,
+  saosSourceProvider,
 ];
 
 /** The provider that issued an opaque source-document id, if any. */
