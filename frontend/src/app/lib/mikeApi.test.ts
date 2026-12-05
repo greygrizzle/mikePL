@@ -3,6 +3,7 @@ import { setUserProfilePhoto, listDeletedOrganizations, restoreOrganization } fr
 import { listOrgDepartures, reassignOrgDepartureArchives, deleteOrgDepartureArchives } from "./mikeApi";
 import { getGoogleWorkspaceStatus, startGoogleWorkspaceOAuth, cancelGoogleWorkspaceOAuth, disconnectGoogleWorkspace, updateGoogleWorkspaceSettings, setGoogleWorkspaceToolEnabled, updateGoogleDriveSettings, setGoogleDriveToolEnabled, createGoogleDrivePickerSession } from "./mikeApi";
 import { getCourtListenerConnector, setCourtListenerConnectorEnabled, saveCourtListenerConnectorToken, deleteCourtListenerConnectorToken } from "./mikeApi";
+import { getLegalSourceConnector, setLegalSourceConnectorEnabled, removeLegalSourceConnector } from "./mikeApi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantEvent, Chat } from "@/app/components/shared/types";
 import { subscribeTabularReviewChanges } from "./tabularReviewChanges";
@@ -2871,6 +2872,11 @@ describe("thin endpoint wrappers", () => {
         { name: "setCourtListenerConnectorEnabled", call: () => setCourtListenerConnectorEnabled(false, "org-1"), url: "/user/integrations/courtlistener?workspace=org-1", method: "PATCH", body: { enabled: false } },
         { name: "saveCourtListenerConnectorToken", call: () => saveCourtListenerConnectorToken("tok", "personal"), url: "/user/integrations/courtlistener/token?workspace=personal", method: "PUT", body: { token: "tok" } },
         { name: "deleteCourtListenerConnectorToken", call: () => deleteCourtListenerConnectorToken("org-1"), url: "/user/integrations/courtlistener/token?workspace=org-1", method: "DELETE" },
+        // Public Polish legal sources: a per-workspace switch, no token.
+        { name: "getLegalSourceConnector", call: () => getLegalSourceConnector("dziennik-ustaw"), url: "/user/integrations/dziennik-ustaw" },
+        { name: "getLegalSourceConnector (workspace)", call: () => getLegalSourceConnector("saos", "org-1"), url: "/user/integrations/saos?workspace=org-1" },
+        { name: "setLegalSourceConnectorEnabled", call: () => setLegalSourceConnectorEnabled("saos", true, "personal"), url: "/user/integrations/saos?workspace=personal", method: "PATCH", body: { enabled: true } },
+        { name: "removeLegalSourceConnector", call: () => removeLegalSourceConnector("dziennik-ustaw", "org-1"), url: "/user/integrations/dziennik-ustaw?workspace=org-1", method: "DELETE" },
         // Projects
         {
             name: "getProject",
