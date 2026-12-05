@@ -58,6 +58,14 @@ import {
   executeGoogleDriveToolCall,
 } from "../../../../lib/integrations/googleDrive";
 import {
+  executeDziennikUstawToolCall,
+  isDziennikUstawTool,
+} from "../../../../lib/integrations/dziennikUstaw";
+import {
+  executeSaosToolCall,
+  isSaosTool,
+} from "../../../../lib/integrations/saos";
+import {
   type DocStore,
   type DocIndex,
   type TabularCellStore,
@@ -586,6 +594,8 @@ export async function runToolCalls(
     const isConnectorTool =
       tc.function.name.startsWith(GOOGLE_DRIVE_TOOL_PREFIX) ||
       isGoogleWorkspaceTool(tc.function.name) ||
+      isDziennikUstawTool(tc.function.name) ||
+      isSaosTool(tc.function.name) ||
       tc.function.name.startsWith("mcp_");
     if (isConnectorTool) {
       // Only the connections for the conversation's workspace: a tool named
@@ -658,12 +668,28 @@ export async function runToolCalls(
                     args,
                     db,
                   )
-                : await executeGoogleDriveToolCall(
-                    connectorOwner,
-                    tc.function.name,
-                    args,
-                    db,
-                  );
+                : isDziennikUstawTool(tc.function.name)
+                  ? await executeDziennikUstawToolCall(
+                      connectorOwner,
+                      tc.function.name,
+                      args,
+                      db,
+                      options.signal,
+                    )
+                  : isSaosTool(tc.function.name)
+                    ? await executeSaosToolCall(
+                        connectorOwner,
+                        tc.function.name,
+                        args,
+                        db,
+                        options.signal,
+                      )
+                    : await executeGoogleDriveToolCall(
+                        connectorOwner,
+                        tc.function.name,
+                        args,
+                        db,
+                      );
       const { event } = result;
       let content = result.content;
       // A complete document in the result becomes a citable source for the

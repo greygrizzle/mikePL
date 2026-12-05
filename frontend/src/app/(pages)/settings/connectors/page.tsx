@@ -22,6 +22,12 @@ import {
   useCourtListenerConnector,
 } from "@/app/components/settings/CourtListenerConnector";
 import {
+  LegalSourceIcon,
+  LegalSourceManageModal,
+  useLegalSourceConnector,
+} from "@/app/components/settings/LegalSourceConnector";
+import type { LegalSourceId } from "@/app/lib/mikeApi";
+import {
   McpConnectorForm,
   type McpConnectorFormDraft,
 } from "@/app/components/settings/McpConnectorForm";
@@ -486,6 +492,14 @@ function WorkspaceConnectors({
   const googleConnectors = [googleDrive, gmail, googleCalendar];
   const courtListener = useCourtListenerConnector(workspace);
   const [courtListenerOpen, setCourtListenerOpen] = useState(false);
+  const dziennikUstaw = useLegalSourceConnector("dziennik-ustaw", workspace);
+  const saos = useLegalSourceConnector("saos", workspace);
+  const legalSources = [dziennikUstaw, saos];
+  const [legalSourceOpen, setLegalSourceOpen] = useState<LegalSourceId | null>(
+    null,
+  );
+  const managedLegalSource =
+    legalSources.find((source) => source.source === legalSourceOpen) ?? null;
   const drivePicker = useGoogleDrivePicker(workspace);
   const [selectedGoogleProvider, setSelectedGoogleProvider] =
     useState<GoogleConnectorProvider | null>(null);
@@ -702,7 +716,7 @@ function WorkspaceConnectors({
     });
   };
 
-  /** A change to a Google or CourtListener connector. */
+  /** A change to a Google, CourtListener or Dziennik Ustaw connector. */
   const runNativeUpdate = async (busy: string, change: () => Promise<void>) => {
     await runConnectorAction({ type: "native-update" }, async () => {
       setBusyKey(busy);
@@ -1318,8 +1332,12 @@ function WorkspaceConnectors({
   // Discover only to move to Installed or vanish (a service the operator
   // switched off) a moment later.
   const initialLoading =
-    !connectorsLoaded || googleLoading || courtListener.loading;
+    !connectorsLoaded ||
+    googleLoading ||
+    courtListener.loading ||
+    legalSources.some((source) => source.loading);
   const discoverCourtListener = !courtListener.installed;
+  const discoverLegalSources = legalSources.filter((source) => !source.installed);
   const googleAdding = googleConnectors.some(
     (connector) => connector.phase !== "idle",
   );
@@ -1401,6 +1419,26 @@ function WorkspaceConnectors({
             />
           )}
           {!initialLoading &&
+            legalSources
+              .filter((source) => source.installed)
+              .map((source) => (
+                <ConnectorRow
+                  key={source.source}
+                  name={source.name}
+                  icon={<LegalSourceIcon source={source.source} />}
+                  enabled={source.enabled}
+                  busy={
+                    source.busy || busyKey === `connector:${source.source}`
+                  }
+                  onOpen={() => setLegalSourceOpen(source.source)}
+                  onEnabledChange={(enabled) =>
+                    void runNativeUpdate(`connector:${source.source}`, () =>
+                      source.setEnabled(enabled),
+                    )
+                  }
+                />
+              ))}
+          {!initialLoading &&
             !loading &&
             connectors.map((connector) => {
               const preset = findConnectorPreset(connector.serverUrl);
@@ -1427,7 +1465,8 @@ function WorkspaceConnectors({
             !loading &&
             connectors.length === 0 &&
             installedGoogle.length === 0 &&
-            !courtListener.installed && (
+            !courtListener.installed &&
+            legalSources.every((source) => !source.installed) && (
               <div className="@min-[32rem]:col-span-2">
                 <SettingsDescription>No connectors yet.</SettingsDescription>
               </div>
@@ -1443,6 +1482,7 @@ function WorkspaceConnectors({
         {!initialLoading &&
           discoverGoogle.length === 0 &&
           !discoverCourtListener &&
+          discoverLegalSources.length === 0 &&
           discoverPresets.length === 0 && (
             <SettingsDescription>
               Every available connector is installed.
@@ -1499,6 +1539,32 @@ function WorkspaceConnectors({
               onCancel={() => setCourtListenerOpen(false)}
             />
           )}
+          {!initialLoading &&
+            discoverLegalSources.map((source) => (
+              <DiscoverCard
+                key={source.source}
+                name={source.name}
+                icon={<LegalSourceIcon source={source.source} />}
+                adding={busyKey === `connector:${source.source}`}
+                authorizing={false}
+                loading={false}
+                disabled={busyKey !== null || googleAdding}
+                onAdd={() => {
+                  if (source.loadFailed) {
+                    setAddErrorGuideUrl(null);
+                    setAddError(
+                      `Could not load ${source.name}. Reload this page and try again.`,
+                    );
+                    return;
+                  }
+                  // No key to enter: adding it switches it on.
+                  void runNativeUpdate(`connector:${source.source}`, () =>
+                    source.setEnabled(true),
+                  );
+                }}
+                onCancel={() => undefined}
+              />
+            ))}
           {!initialLoading && discoverPresets.map((preset) => {
             const isAdding =
               busyKey === "create" &&
@@ -1532,6 +1598,21 @@ function WorkspaceConnectors({
         onClose={() => setCourtListenerOpen(false)}
         connector={courtListener}
         organizationName={organizationName}
+      />
+
+      <LegalSourceManageModal
+        connector={managedLegalSource}
+        onClose={() => setLegalSourceOpen(null)}
+        onRemove={() => {
+          if (!managedLegalSource) return;
+          void runNativeUpdate(
+            `connector:${managedLegalSource.source}`,
+            async () => {
+              await managedLegalSource.remove();
+              setLegalSourceOpen(null);
+            },
+          );
+        }}
       />
 
       <NewCustomMcpModal

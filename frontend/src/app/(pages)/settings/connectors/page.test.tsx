@@ -10,9 +10,12 @@ import {
     disconnectGoogleDrive,
     getGoogleDriveStatus,
     getGoogleWorkspaceStatus,
+    getLegalSourceConnector,
     getMcpConnector,
     listMcpConnectors,
     refreshMcpConnectorTools,
+    removeLegalSourceConnector,
+    setLegalSourceConnectorEnabled,
     setGoogleWorkspaceToolEnabled,
     setGoogleDriveToolEnabled,
     setMcpToolEnabled,
@@ -57,6 +60,10 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => {
         })),
         updateGoogleWorkspaceSettings: vi.fn(),
         setGoogleWorkspaceToolEnabled: vi.fn(),
+        // Dziennik Ustaw and SAOS are offered in Discover unless a test says otherwise.
+        getLegalSourceConnector: vi.fn(async () => ({ installed: false, enabled: false })),
+        setLegalSourceConnectorEnabled: vi.fn(),
+        removeLegalSourceConnector: vi.fn(),
     };
 });
 
@@ -1679,6 +1686,98 @@ describe("ConnectorsPage CourtListener", () => {
         expect(courtListener.setEnabled).toHaveBeenCalledWith(false);
         fireEvent.click(installed().getByRole("button", { name: "Manage CourtListener" }));
         expect(screen.getByRole("dialog", { name: "CourtListener token" })).toBeTruthy();
+    });
+});
+
+describe("ConnectorsPage Polish legal sources", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(getLegalSourceConnector).mockImplementation(async () => ({ installed: false, enabled: false }));
+        vi.mocked(listMcpConnectors).mockResolvedValue([]);
+        courtListener.installed = false;
+        courtListener.loading = false;
+        courtListener.status = null;
+    });
+
+    afterEach(() => {
+        cleanup();
+    });
+
+    const discover = () => within(screen.getByRole("region", { name: "Discover" }));
+    const installed = () => within(screen.getByRole("region", { name: "Installed" }));
+
+    it("adds Dziennik Ustaw from Discover without asking for a key", async () => {
+        vi.mocked(setLegalSourceConnectorEnabled).mockResolvedValue({ installed: true, enabled: true });
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        expect(getLegalSourceConnector).toHaveBeenCalledWith("dziennik-ustaw", "personal");
+        expect(installed().queryByRole("button", { name: "Manage Dziennik Ustaw" })).toBeNull();
+        await act(async () => {
+            fireEvent.click(discover().getByRole("button", { name: "Add Dziennik Ustaw connector" }));
+            await flushMicrotasks();
+        });
+        expect(setLegalSourceConnectorEnabled).toHaveBeenCalledWith("dziennik-ustaw", true, "personal");
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(installed().getByRole("switch", { name: "Dziennik Ustaw connector" })).toBeTruthy();
+        expect(discover().queryByRole("button", { name: "Add Dziennik Ustaw connector" })).toBeNull();
+    });
+
+    it("switches an installed Dziennik Ustaw off and removes it from its Manage dialog", async () => {
+        vi.mocked(getLegalSourceConnector).mockImplementation(async (source) =>
+            source === "dziennik-ustaw" ? { installed: true, enabled: true } : { installed: false, enabled: false },
+        );
+        vi.mocked(setLegalSourceConnectorEnabled).mockResolvedValue({ installed: true, enabled: false });
+        vi.mocked(removeLegalSourceConnector).mockResolvedValue({ installed: false, enabled: false });
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        await act(async () => {
+            fireEvent.click(installed().getByRole("switch", { name: "Dziennik Ustaw connector" }));
+            await flushMicrotasks();
+        });
+        expect(setLegalSourceConnectorEnabled).toHaveBeenCalledWith("dziennik-ustaw", false, "personal");
+
+        fireEvent.click(installed().getByRole("button", { name: "Manage Dziennik Ustaw" }));
+        const dialog = within(screen.getByRole("dialog"));
+        expect(dialog.getByText(/No account or API key is needed/)).toBeTruthy();
+        await act(async () => {
+            fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+            await flushMicrotasks();
+        });
+        expect(removeLegalSourceConnector).toHaveBeenCalledWith("dziennik-ustaw", "personal");
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(discover().getByRole("button", { name: "Add Dziennik Ustaw connector" })).toBeTruthy();
+    });
+
+    it("explains a failed load instead of adding", async () => {
+        vi.mocked(getLegalSourceConnector).mockImplementation(async (source) => {
+            if (source === "dziennik-ustaw") throw new Error("offline");
+            return { installed: false, enabled: false };
+        });
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        await act(async () => {
+            fireEvent.click(discover().getByRole("button", { name: "Add Dziennik Ustaw connector" }));
+            await flushMicrotasks();
+        });
+        expect(setLegalSourceConnectorEnabled).not.toHaveBeenCalled();
+        expect(screen.getByText("Could not load Dziennik Ustaw. Reload this page and try again.")).toBeTruthy();
+    });
+    it("adds SAOS from Discover apart from Dziennik Ustaw", async () => {
+        vi.mocked(setLegalSourceConnectorEnabled).mockResolvedValue({ installed: true, enabled: true });
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        expect(getLegalSourceConnector).toHaveBeenCalledWith("saos", "personal");
+        await act(async () => {
+            fireEvent.click(discover().getByRole("button", { name: "Add SAOS connector" }));
+            await flushMicrotasks();
+        });
+        expect(setLegalSourceConnectorEnabled).toHaveBeenCalledWith("saos", true, "personal");
+        expect(installed().getByRole("switch", { name: "SAOS connector" })).toBeTruthy();
+        expect(discover().getByRole("button", { name: "Add Dziennik Ustaw connector" })).toBeTruthy();
+
+        fireEvent.click(installed().getByRole("button", { name: "Manage SAOS" }));
+        const dialog = within(screen.getByRole("dialog"));
+        expect(dialog.getByText(/Polish court judgments/)).toBeTruthy();
     });
 });
 

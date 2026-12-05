@@ -90,6 +90,10 @@ import {
     courtListenerConnectorStatus,
     setCourtListenerEnabled,
     setCourtListenerToken,
+    LEGAL_SOURCE_ROUTES,
+    legalSourceConnectorStatus,
+    removeLegalSource,
+    setLegalSourceEnabled,
 } from "./user.service";
 import {
     deletePrivateMemories,
@@ -1456,6 +1460,64 @@ userRouter.delete(
         );
     }),
 );
+
+// ---------------------------------------------------------------------------
+// Public legal sources: Dziennik Ustaw (Polish Journal of Laws) and SAOS
+// (Polish court judgments). Only a switch per workspace; neither needs a key.
+// ---------------------------------------------------------------------------
+
+for (const { path, source } of LEGAL_SOURCE_ROUTES) {
+    // GET /user/integrations/dziennik-ustaw | /user/integrations/saos
+    userRouter.get(
+        `/integrations/${path}`,
+        requireAuth,
+        asyncRoute(async (req, res) => {
+            const owner = await connectorOwner(req, res);
+            if (!owner) return;
+            res.json(
+                await legalSourceConnectorStatus(
+                    createServerSupabase(),
+                    owner,
+                    source,
+                ),
+            );
+        }),
+    );
+
+    // PATCH — { enabled }. Adds the source to the workspace on first use.
+    userRouter.patch(
+        `/integrations/${path}`,
+        requireAuth,
+        asyncRoute(async (req, res) => {
+            const parsed = readBooleanBodyField(req.body, "enabled");
+            if (!parsed.ok)
+                return void res.status(400).json({ detail: parsed.detail });
+            const owner = await connectorOwner(req, res);
+            if (!owner) return;
+            res.json(
+                await setLegalSourceEnabled(
+                    createServerSupabase(),
+                    owner,
+                    source,
+                    parsed.value,
+                ),
+            );
+        }),
+    );
+
+    // DELETE — back to Discover.
+    userRouter.delete(
+        `/integrations/${path}`,
+        requireAuth,
+        asyncRoute(async (req, res) => {
+            const owner = await connectorOwner(req, res);
+            if (!owner) return;
+            res.json(
+                await removeLegalSource(createServerSupabase(), owner, source),
+            );
+        }),
+    );
+}
 
 // POST /user/mcp-connectors/:connectorId/refresh-tools
 userRouter.post(

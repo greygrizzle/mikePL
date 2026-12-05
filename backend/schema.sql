@@ -7935,6 +7935,35 @@ grant select, insert, update, delete
   on public.user_courtlistener_connections
   to service_role;
 
+-- Public legal sources (Dziennik Ustaw, SAOS court judgments) as connectors,
+-- per workspace (20261205_01). They need no key: a row means the person added
+-- that source to that workspace, and `enabled` is its switch.
+create table if not exists public.user_legal_source_connections (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  org_id uuid,
+  source text not null,
+  enabled boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint user_legal_source_connections_source_check
+    check (source in ('dziennik_ustaw', 'saos')),
+  constraint user_legal_source_connections_workspace_key
+    unique nulls not distinct (user_id, org_id, source),
+  constraint user_legal_source_connections_workspace_member_fkey
+    foreign key (org_id, user_id)
+    references public.org_members(org_id, user_id) on delete cascade
+);
+
+create index if not exists idx_user_legal_source_connections_org
+  on public.user_legal_source_connections(org_id) where org_id is not null;
+
+alter table public.user_legal_source_connections enable row level security;
+revoke all on public.user_legal_source_connections from public, anon, authenticated;
+grant select, insert, update, delete
+  on public.user_legal_source_connections
+  to service_role;
+
 
 -- Organization departure recovery and expiry.
 
@@ -12637,5 +12666,6 @@ insert into public.schema_migrations (filename) values
   ('20261118_01_connector_write_approval_default.sql'),
   ('20261123_01_org_workspace_preferences.sql'),
   ('20261124_01_word_chat_workspaces.sql'),
-  ('20261201_40_member_removal_auth_probe.sql')
+  ('20261201_40_member_removal_auth_probe.sql'),
+  ('20261205_01_legal_source_connections.sql')
 on conflict (filename) do nothing;

@@ -1652,6 +1652,57 @@ export async function deleteCourtListenerConnectorToken(
     );
 }
 
+// ---------------------------------------------------------------------------
+// Public Polish legal sources as connectors: Dziennik Ustaw (Journal of Laws)
+// and SAOS (court judgments). A switch per workspace; neither needs a key.
+// ---------------------------------------------------------------------------
+
+export type LegalSourceConnectorStatus =
+    import("@mike/contracts").LegalSourceConnectorStatus;
+
+/** A legal source's path under /user/integrations/. */
+export type LegalSourceId = "dziennik-ustaw" | "saos";
+
+function legalSourcePath(source: LegalSourceId, workspace?: string): string {
+    return connectorPath(`/user/integrations/${source}`, workspace);
+}
+
+export async function getLegalSourceConnector(
+    source: LegalSourceId,
+    workspace?: string,
+): Promise<LegalSourceConnectorStatus> {
+    return apiRequest<LegalSourceConnectorStatus>(
+        "settings.connectors", legalSourcePath(source, workspace),
+    );
+}
+
+/** Switches the source on or off, adding it to the workspace on first use. */
+export async function setLegalSourceConnectorEnabled(
+    source: LegalSourceId,
+    enabled: boolean,
+    workspace?: string,
+): Promise<LegalSourceConnectorStatus> {
+    return apiRequest<LegalSourceConnectorStatus>(
+        "settings.connectors", legalSourcePath(source, workspace),
+        {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled }),
+        },
+    );
+}
+
+/** Removes the source from the workspace, so it is offered in Discover again. */
+export async function removeLegalSourceConnector(
+    source: LegalSourceId,
+    workspace?: string,
+): Promise<LegalSourceConnectorStatus> {
+    return apiRequest<LegalSourceConnectorStatus>(
+        "settings.connectors", legalSourcePath(source, workspace),
+        { method: "DELETE" },
+    );
+}
+
 export async function getProject(projectId: string): Promise<Project> {
     return apiRequest<Project>("projects.manage", `/projects/${projectId}`);
 }

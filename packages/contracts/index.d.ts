@@ -786,6 +786,18 @@ export interface GoogleWorkspaceStatus {
     accountEmail?: string;
     redirectUri: string | null;
 }
+/**
+ * A public legal-source connector that needs no key, in one workspace:
+ * Dziennik Ustaw (GET /user/integrations/dziennik-ustaw) or SAOS
+ * (GET /user/integrations/saos).
+ */
+export interface LegalSourceConnectorStatus {
+    /** Added to this workspace: listed under Installed rather than Discover. */
+    installed: boolean;
+    /** Switched on: the assistant is offered its tools in this workspace. */
+    enabled: boolean;
+}
+
 /** The CourtListener connector in one workspace (GET /user/integrations/courtlistener). */
 export interface CourtListenerConnectorStatus {
     /** The workspace's on/off switch for US case law research. */

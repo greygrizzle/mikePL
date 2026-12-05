@@ -57,6 +57,13 @@ export {
     setCourtListenerToken,
 } from "./user.courtlistener";
 
+export {
+    LEGAL_SOURCE_ROUTES,
+    legalSourceConnectorStatus,
+    removeLegalSource,
+    setLegalSourceEnabled,
+} from "./user.legalSources";
+
 // Per-user settings are user-domain data that other
 // modules (chat, project-chat, word-chat, tabular, models, source-documents)
 // read through this facade rather than reaching into the topic files.
