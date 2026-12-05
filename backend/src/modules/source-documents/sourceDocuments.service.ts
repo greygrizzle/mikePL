@@ -1,7 +1,8 @@
 // Facade of the source-documents module.
 //
 // Behind sourceDocuments.routes.ts and the chat engine. Provider-backed
-// source documents (CourtListener case law, Legal Data Hunter documents) are
+// source documents (CourtListener case law, Legal Data Hunter documents,
+// Dziennik Ustaw acts) are
 // hydrated by the provider that owns the opaque id; the registry in
 // sourceDocuments.providers.ts is the one place a provider is named. Service
 // code takes an explicit Supabase client (`db`) plus request-derived

@@ -7935,6 +7935,32 @@ grant select, insert, update, delete
   on public.user_courtlistener_connections
   to service_role;
 
+-- Dziennik Ustaw (Polish Journal of Laws) connector switch, per workspace
+-- (20261205_01). The Sejm ELI API needs no key: a row means the person added
+-- the connector to that workspace, and `enabled` is its switch.
+create table if not exists public.user_dziennik_ustaw_connections (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  org_id uuid,
+  enabled boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint user_dziennik_ustaw_connections_workspace_key
+    unique nulls not distinct (user_id, org_id),
+  constraint user_dziennik_ustaw_connections_workspace_member_fkey
+    foreign key (org_id, user_id)
+    references public.org_members(org_id, user_id) on delete cascade
+);
+
+create index if not exists idx_user_dziennik_ustaw_connections_org
+  on public.user_dziennik_ustaw_connections(org_id) where org_id is not null;
+
+alter table public.user_dziennik_ustaw_connections enable row level security;
+revoke all on public.user_dziennik_ustaw_connections from public, anon, authenticated;
+grant select, insert, update, delete
+  on public.user_dziennik_ustaw_connections
+  to service_role;
+
 
 -- Organization departure recovery and expiry.
 
@@ -12637,5 +12663,6 @@ insert into public.schema_migrations (filename) values
   ('20261118_01_connector_write_approval_default.sql'),
   ('20261123_01_org_workspace_preferences.sql'),
   ('20261124_01_word_chat_workspaces.sql'),
-  ('20261201_40_member_removal_auth_probe.sql')
+  ('20261201_40_member_removal_auth_probe.sql'),
+  ('20261205_01_dziennik_ustaw_connections.sql')
 on conflict (filename) do nothing;

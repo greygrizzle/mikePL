@@ -10,9 +10,12 @@ import {
     disconnectGoogleDrive,
     getGoogleDriveStatus,
     getGoogleWorkspaceStatus,
+    getDziennikUstawConnector,
     getMcpConnector,
     listMcpConnectors,
     refreshMcpConnectorTools,
+    removeDziennikUstawConnector,
+    setDziennikUstawConnectorEnabled,
     setGoogleWorkspaceToolEnabled,
     setGoogleDriveToolEnabled,
     setMcpToolEnabled,
@@ -57,6 +60,10 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => {
         })),
         updateGoogleWorkspaceSettings: vi.fn(),
         setGoogleWorkspaceToolEnabled: vi.fn(),
+        // Dziennik Ustaw is offered in Discover unless a test says otherwise.
+        getDziennikUstawConnector: vi.fn(async () => ({ installed: false, enabled: false })),
+        setDziennikUstawConnectorEnabled: vi.fn(),
+        removeDziennikUstawConnector: vi.fn(),
     };
 });
 
@@ -1679,6 +1686,74 @@ describe("ConnectorsPage CourtListener", () => {
         expect(courtListener.setEnabled).toHaveBeenCalledWith(false);
         fireEvent.click(installed().getByRole("button", { name: "Manage CourtListener" }));
         expect(screen.getByRole("dialog", { name: "CourtListener token" })).toBeTruthy();
+    });
+});
+
+describe("ConnectorsPage Dziennik Ustaw", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(listMcpConnectors).mockResolvedValue([]);
+        courtListener.installed = false;
+        courtListener.loading = false;
+        courtListener.status = null;
+    });
+
+    afterEach(() => {
+        cleanup();
+    });
+
+    const discover = () => within(screen.getByRole("region", { name: "Discover" }));
+    const installed = () => within(screen.getByRole("region", { name: "Installed" }));
+
+    it("adds Dziennik Ustaw from Discover without asking for a key", async () => {
+        vi.mocked(setDziennikUstawConnectorEnabled).mockResolvedValue({ installed: true, enabled: true });
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        expect(getDziennikUstawConnector).toHaveBeenCalledWith("personal");
+        expect(installed().queryByRole("button", { name: "Manage Dziennik Ustaw" })).toBeNull();
+        await act(async () => {
+            fireEvent.click(discover().getByRole("button", { name: "Add Dziennik Ustaw connector" }));
+            await flushMicrotasks();
+        });
+        expect(setDziennikUstawConnectorEnabled).toHaveBeenCalledWith(true, "personal");
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(installed().getByRole("switch", { name: "Dziennik Ustaw connector" })).toBeTruthy();
+        expect(discover().queryByRole("button", { name: "Add Dziennik Ustaw connector" })).toBeNull();
+    });
+
+    it("switches an installed Dziennik Ustaw off and removes it from its Manage dialog", async () => {
+        vi.mocked(getDziennikUstawConnector).mockResolvedValueOnce({ installed: true, enabled: true });
+        vi.mocked(setDziennikUstawConnectorEnabled).mockResolvedValue({ installed: true, enabled: false });
+        vi.mocked(removeDziennikUstawConnector).mockResolvedValue({ installed: false, enabled: false });
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        await act(async () => {
+            fireEvent.click(installed().getByRole("switch", { name: "Dziennik Ustaw connector" }));
+            await flushMicrotasks();
+        });
+        expect(setDziennikUstawConnectorEnabled).toHaveBeenCalledWith(false, "personal");
+
+        fireEvent.click(installed().getByRole("button", { name: "Manage Dziennik Ustaw" }));
+        const dialog = within(screen.getByRole("dialog"));
+        expect(dialog.getByText(/No account or API key is needed/)).toBeTruthy();
+        await act(async () => {
+            fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+            await flushMicrotasks();
+        });
+        expect(removeDziennikUstawConnector).toHaveBeenCalledWith("personal");
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(discover().getByRole("button", { name: "Add Dziennik Ustaw connector" })).toBeTruthy();
+    });
+
+    it("explains a failed load instead of adding", async () => {
+        vi.mocked(getDziennikUstawConnector).mockRejectedValueOnce(new Error("offline"));
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        await act(async () => {
+            fireEvent.click(discover().getByRole("button", { name: "Add Dziennik Ustaw connector" }));
+            await flushMicrotasks();
+        });
+        expect(setDziennikUstawConnectorEnabled).not.toHaveBeenCalled();
     });
 });
 

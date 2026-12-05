@@ -4,7 +4,8 @@ Mike connects to remote [Model Context Protocol](https://modelcontextprotocol.io
 servers from **Settings > Connectors**. Installed connectors appear under
 **Installed**. Hosted providers appear under **Discover**, and an arbitrary
 remote server can be added with **+ Custom**. Google Drive, Gmail, Google
-Calendar and [CourtListener](courtlistener.md) are listed the same way. The
+Calendar, [CourtListener](courtlistener.md) and
+[Dziennik Ustaw](dziennik-ustaw.md) are listed the same way. The
 page shows placeholder cards until every connector source has answered, so a
 card never appears in one list and then moves or disappears.
 

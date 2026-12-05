@@ -787,6 +787,14 @@ export interface GoogleWorkspaceStatus {
     redirectUri: string | null;
 }
 /** The CourtListener connector in one workspace (GET /user/integrations/courtlistener). */
+/** The Dziennik Ustaw (Polish Journal of Laws) connector in one workspace. */
+export interface DziennikUstawConnectorStatus {
+    /** Added to this workspace: listed under Installed rather than Discover. */
+    installed: boolean;
+    /** Switched on: the assistant is offered its tools in this workspace. */
+    enabled: boolean;
+}
+
 export interface CourtListenerConnectorStatus {
     /** The workspace's on/off switch for US case law research. */
     enabled: boolean;

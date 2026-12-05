@@ -27,6 +27,11 @@ import type { Db } from "../../../lib/supabase";
 import type { StreamRunWriteOptions } from "../../../lib/streamRuns";
 import { buildUserMcpTools } from "../../../lib/mcpConnectors";
 import { buildGoogleDriveTools } from "../../../lib/integrations/googleDrive";
+import {
+  DZIENNIK_USTAW_SYSTEM_PROMPT,
+  buildDziennikUstawTools,
+  hasDziennikUstawTools,
+} from "../../../lib/integrations/dziennikUstaw";
 import { COURTLISTENER_TOOLS } from "./tools/courtlistenerTools";
 import { createProviderWebSearchTracker } from "./tools/providerWebSearch";
 import {
@@ -474,6 +479,7 @@ export async function runLLMStream(params: {
         ...(await buildUserMcpTools(owner, db)),
         ...(await buildGoogleDriveTools(owner, db)),
         ...(await buildGoogleWorkspaceTools(owner, db)),
+        ...(await buildDziennikUstawTools(owner, db)),
       ];
     })());
   // A subagent's approvals pause its answer, which puts them to the user.
@@ -554,6 +560,7 @@ export async function runLLMStream(params: {
             : MIKE_WEB_SEARCH_SYSTEM_PROMPT,
         ]
       : []),
+    ...(hasDziennikUstawTools(connectorTools) ? [DZIENNIK_USTAW_SYSTEM_PROMPT] : []),
     ...(subagentRuns ? [delegateSystemPrompt(subagentDefaults)] : []),
   ].join("\n\n");
   const chatMessages: LlmMessage[] = rawMsgs

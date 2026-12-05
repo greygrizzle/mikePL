@@ -7,6 +7,7 @@
 import type { McpCallRecord } from "../../lib/mcpConnectors";
 import type { ExternalSource, SourceDocument } from "../../lib/sourceDocuments";
 import { courtlistenerSourceProvider } from "./sourceDocuments.courtlistener";
+import { dziennikUstawSourceProvider } from "./sourceDocuments.dziennikUstaw";
 import { legalDataHunterSourceProvider } from "./sourceDocuments.legalDataHunter";
 import type {
   SourceDocumentResult,
@@ -17,6 +18,7 @@ import type {
 export const SOURCE_PROVIDERS: readonly SourceProvider[] = [
   courtlistenerSourceProvider,
   legalDataHunterSourceProvider,
+  dziennikUstawSourceProvider,
 ];
 
 /** The provider that issued an opaque source-document id, if any. */

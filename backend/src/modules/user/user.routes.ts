@@ -90,6 +90,9 @@ import {
     courtListenerConnectorStatus,
     setCourtListenerEnabled,
     setCourtListenerToken,
+    dziennikUstawConnectorStatus,
+    removeDziennikUstaw,
+    setDziennikUstawEnabled,
 } from "./user.service";
 import {
     deletePrivateMemories,
@@ -1454,6 +1457,56 @@ userRouter.delete(
         res.json(
             await setCourtListenerToken(createServerSupabase(), owner, null),
         );
+    }),
+);
+
+// ---------------------------------------------------------------------------
+// Dziennik Ustaw (Polish Journal of Laws): only a switch per workspace; the
+// Sejm ELI API needs no key.
+// ---------------------------------------------------------------------------
+
+// GET /user/integrations/dziennik-ustaw
+userRouter.get(
+    "/integrations/dziennik-ustaw",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        const owner = await connectorOwner(req, res);
+        if (!owner) return;
+        res.json(
+            await dziennikUstawConnectorStatus(createServerSupabase(), owner),
+        );
+    }),
+);
+
+// PATCH /user/integrations/dziennik-ustaw — { enabled }. Adds the connector
+// to the workspace on first use.
+userRouter.patch(
+    "/integrations/dziennik-ustaw",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        const parsed = readBooleanBodyField(req.body, "enabled");
+        if (!parsed.ok)
+            return void res.status(400).json({ detail: parsed.detail });
+        const owner = await connectorOwner(req, res);
+        if (!owner) return;
+        res.json(
+            await setDziennikUstawEnabled(
+                createServerSupabase(),
+                owner,
+                parsed.value,
+            ),
+        );
+    }),
+);
+
+// DELETE /user/integrations/dziennik-ustaw — back to Discover.
+userRouter.delete(
+    "/integrations/dziennik-ustaw",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        const owner = await connectorOwner(req, res);
+        if (!owner) return;
+        res.json(await removeDziennikUstaw(createServerSupabase(), owner));
     }),
 );
 

@@ -19,6 +19,7 @@ Website: [mikeoss.com](https://mikeoss.com)
 - Run reusable assistant and tabular-review workflows
 - Organize projects, folders, and a document library
 - Verify citations and research US case law with CourtListener
+- Research Polish legislation in Dziennik Ustaw and Monitor Polski
 - Work from Microsoft Word with the task-pane add-in
 - Run supported language models locally through Ollama
 
@@ -111,6 +112,7 @@ variables, and the [Sentry data audit](docs/sentry-data-audit.md).
 - [MCP connectors](docs/connectors.md)
 - [Google Workspace: Drive, Gmail, and Calendar](docs/google-workspace.md)
 - [CourtListener integration](docs/courtlistener.md)
+- [Dziennik Ustaw integration](docs/dziennik-ustaw.md)
 - [Microsoft Word add-in](word-addin/README.md)
 - [Tamper-evident exports](docs/tamper-evident-exports.md)
 - [Safe local testing](docs/safe-local-testing.md)

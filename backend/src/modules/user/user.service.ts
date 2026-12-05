@@ -57,6 +57,12 @@ export {
     setCourtListenerToken,
 } from "./user.courtlistener";
 
+export {
+    dziennikUstawConnectorStatus,
+    removeDziennikUstaw,
+    setDziennikUstawEnabled,
+} from "./user.dziennikUstaw";
+
 // Per-user settings are user-domain data that other
 // modules (chat, project-chat, word-chat, tabular, models, source-documents)
 // read through this facade rather than reaching into the topic files.

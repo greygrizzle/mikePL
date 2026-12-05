@@ -1652,6 +1652,47 @@ export async function deleteCourtListenerConnectorToken(
     );
 }
 
+// ---------------------------------------------------------------------------
+// Dziennik Ustaw (Polish Journal of Laws) connector: a switch per workspace.
+// The Sejm ELI API it reads needs no key.
+// ---------------------------------------------------------------------------
+
+export type DziennikUstawConnectorStatus =
+    import("@mike/contracts").DziennikUstawConnectorStatus;
+
+export async function getDziennikUstawConnector(
+    workspace?: string,
+): Promise<DziennikUstawConnectorStatus> {
+    return apiRequest<DziennikUstawConnectorStatus>(
+        "settings.connectors", connectorPath("/user/integrations/dziennik-ustaw", workspace),
+    );
+}
+
+/** Switches the connector on or off, adding it to the workspace on first use. */
+export async function setDziennikUstawConnectorEnabled(
+    enabled: boolean,
+    workspace?: string,
+): Promise<DziennikUstawConnectorStatus> {
+    return apiRequest<DziennikUstawConnectorStatus>(
+        "settings.connectors", connectorPath("/user/integrations/dziennik-ustaw", workspace),
+        {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled }),
+        },
+    );
+}
+
+/** Removes the connector from the workspace, so it is offered in Discover again. */
+export async function removeDziennikUstawConnector(
+    workspace?: string,
+): Promise<DziennikUstawConnectorStatus> {
+    return apiRequest<DziennikUstawConnectorStatus>(
+        "settings.connectors", connectorPath("/user/integrations/dziennik-ustaw", workspace),
+        { method: "DELETE" },
+    );
+}
+
 export async function getProject(projectId: string): Promise<Project> {
     return apiRequest<Project>("projects.manage", `/projects/${projectId}`);
 }

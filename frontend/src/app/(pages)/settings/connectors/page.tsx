@@ -22,6 +22,12 @@ import {
   useCourtListenerConnector,
 } from "@/app/components/settings/CourtListenerConnector";
 import {
+  DZIENNIK_USTAW_NAME,
+  DziennikUstawIcon,
+  DziennikUstawManageModal,
+  useDziennikUstawConnector,
+} from "@/app/components/settings/DziennikUstawConnector";
+import {
   McpConnectorForm,
   type McpConnectorFormDraft,
 } from "@/app/components/settings/McpConnectorForm";
@@ -486,6 +492,8 @@ function WorkspaceConnectors({
   const googleConnectors = [googleDrive, gmail, googleCalendar];
   const courtListener = useCourtListenerConnector(workspace);
   const [courtListenerOpen, setCourtListenerOpen] = useState(false);
+  const dziennikUstaw = useDziennikUstawConnector(workspace);
+  const [dziennikUstawOpen, setDziennikUstawOpen] = useState(false);
   const drivePicker = useGoogleDrivePicker(workspace);
   const [selectedGoogleProvider, setSelectedGoogleProvider] =
     useState<GoogleConnectorProvider | null>(null);
@@ -702,7 +710,7 @@ function WorkspaceConnectors({
     });
   };
 
-  /** A change to a Google or CourtListener connector. */
+  /** A change to a Google, CourtListener or Dziennik Ustaw connector. */
   const runNativeUpdate = async (busy: string, change: () => Promise<void>) => {
     await runConnectorAction({ type: "native-update" }, async () => {
       setBusyKey(busy);
@@ -1318,8 +1326,12 @@ function WorkspaceConnectors({
   // Discover only to move to Installed or vanish (a service the operator
   // switched off) a moment later.
   const initialLoading =
-    !connectorsLoaded || googleLoading || courtListener.loading;
+    !connectorsLoaded ||
+    googleLoading ||
+    courtListener.loading ||
+    dziennikUstaw.loading;
   const discoverCourtListener = !courtListener.installed;
+  const discoverDziennikUstaw = !dziennikUstaw.installed;
   const googleAdding = googleConnectors.some(
     (connector) => connector.phase !== "idle",
   );
@@ -1400,6 +1412,23 @@ function WorkspaceConnectors({
               }
             />
           )}
+          {!initialLoading && dziennikUstaw.installed && (
+            <ConnectorRow
+              name={DZIENNIK_USTAW_NAME}
+              icon={<DziennikUstawIcon />}
+              enabled={dziennikUstaw.enabled}
+              busy={
+                dziennikUstaw.busy ||
+                busyKey === "connector:dziennik-ustaw"
+              }
+              onOpen={() => setDziennikUstawOpen(true)}
+              onEnabledChange={(enabled) =>
+                void runNativeUpdate("connector:dziennik-ustaw", () =>
+                  dziennikUstaw.setEnabled(enabled),
+                )
+              }
+            />
+          )}
           {!initialLoading &&
             !loading &&
             connectors.map((connector) => {
@@ -1427,7 +1456,8 @@ function WorkspaceConnectors({
             !loading &&
             connectors.length === 0 &&
             installedGoogle.length === 0 &&
-            !courtListener.installed && (
+            !courtListener.installed &&
+            !dziennikUstaw.installed && (
               <div className="@min-[32rem]:col-span-2">
                 <SettingsDescription>No connectors yet.</SettingsDescription>
               </div>
@@ -1443,6 +1473,7 @@ function WorkspaceConnectors({
         {!initialLoading &&
           discoverGoogle.length === 0 &&
           !discoverCourtListener &&
+          !discoverDziennikUstaw &&
           discoverPresets.length === 0 && (
             <SettingsDescription>
               Every available connector is installed.
@@ -1499,6 +1530,30 @@ function WorkspaceConnectors({
               onCancel={() => setCourtListenerOpen(false)}
             />
           )}
+          {!initialLoading && discoverDziennikUstaw && (
+            <DiscoverCard
+              name={DZIENNIK_USTAW_NAME}
+              icon={<DziennikUstawIcon />}
+              adding={busyKey === "connector:dziennik-ustaw"}
+              authorizing={false}
+              loading={false}
+              disabled={busyKey !== null || googleAdding}
+              onAdd={() => {
+                if (dziennikUstaw.loadFailed) {
+                  setAddErrorGuideUrl(null);
+                  setAddError(
+                    `Could not load ${DZIENNIK_USTAW_NAME}. Reload this page and try again.`,
+                  );
+                  return;
+                }
+                // No key to enter: adding it switches it on.
+                void runNativeUpdate("connector:dziennik-ustaw", () =>
+                  dziennikUstaw.setEnabled(true),
+                );
+              }}
+              onCancel={() => undefined}
+            />
+          )}
           {!initialLoading && discoverPresets.map((preset) => {
             const isAdding =
               busyKey === "create" &&
@@ -1532,6 +1587,18 @@ function WorkspaceConnectors({
         onClose={() => setCourtListenerOpen(false)}
         connector={courtListener}
         organizationName={organizationName}
+      />
+
+      <DziennikUstawManageModal
+        open={dziennikUstawOpen}
+        onClose={() => setDziennikUstawOpen(false)}
+        connector={dziennikUstaw}
+        onRemove={() =>
+          void runNativeUpdate("connector:dziennik-ustaw", async () => {
+            await dziennikUstaw.remove();
+            setDziennikUstawOpen(false);
+          })
+        }
       />
 
       <NewCustomMcpModal
