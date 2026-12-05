@@ -91,6 +91,31 @@ reports travel through the Next server. See the
 [observability guide](docs/observability.md) for the exact policy, per-runtime
 variables, and the [Sentry data audit](docs/sentry-data-audit.md).
 
+## Polish legislation (Dziennik Ustaw)
+
+The assistant can research Polish statutes and regulations in the official
+Journal of Laws (*Dziennik Ustaw*) and Official Gazette (*Monitor Polski*),
+read through the Sejm's public [ELI API](https://api.sejm.gov.pl/eli/openapi/ui).
+No account or API key is needed.
+
+Turn it on per workspace under **Settings > Connectors > Discover > Dziennik
+Ustaw > Add**. While it is on, the assistant can:
+
+- search acts by Polish title words, ISAP keywords, year, type, and in-force
+  status;
+- check an act's status and related acts, including its latest consolidated
+  text (*tekst jednolity*), the date that text states the law as of, and
+  amendments taking effect after it;
+- read an act's full official text and quote it with citations verified word
+  for word, which open in the source panel with links to ISAP and the official
+  PDF.
+
+Acts can be named by ELI path (`DU/2024/1061`) or citation
+(`Dz. U. z 2024 r. poz. 1061`). Existing deployments must apply
+`backend/migrations/20261205_01_dziennik_ustaw_connections.sql`, and the
+backend needs HTTPS access to `api.sejm.gov.pl`. See the
+[Dziennik Ustaw guide](docs/dziennik-ustaw.md) for details.
+
 ## Repository
 
 | Path | Purpose |
