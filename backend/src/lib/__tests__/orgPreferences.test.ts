@@ -79,6 +79,7 @@ describe("orgPreferencesFromRow", () => {
                 quick_actions_visible: false,
                 response_details_visible: true,
                 web_search: { enabled: true, other: "brave", claude: "bing" },
+                data_policy: "local_only",
             }),
         ).toEqual({
             title_model: "claude-haiku-4-5",
@@ -95,7 +96,12 @@ describe("orgPreferencesFromRow", () => {
                 openai: "provider",
                 other: "brave",
             },
+            data_policy: "local_only",
         });
+    });
+
+    it("reads an unknown data policy as standard", () => {
+        expect(orgPreferencesFromRow({ data_policy: "eu_only" }).data_policy).toBe("standard");
     });
 });
 

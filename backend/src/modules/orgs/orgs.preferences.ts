@@ -7,11 +7,12 @@
 // and admins change them — the validation, and the audit trail.
 
 import { recordAudit } from "../../lib/audit";
-import { getOrgRole, isOrgAdmin } from "../../lib/access";
+import { getOrgRole, isOrgAdmin, isOrgOwner } from "../../lib/access";
 import { REASONING_LEVELS, resolveModel } from "../../lib/llm";
 import {
     ORG_PREFERENCE_COLUMNS,
     ORG_PREFERENCE_MODEL_FIELDS,
+    isOrgDataPolicy,
     isOrgPreferencesNotMigrated,
     loadOrgPreferences,
     orgPreferencesFromRow,
@@ -36,6 +37,7 @@ type ColumnUpdate = {
     subagent_reasoning?: string | null;
     quick_actions_visible?: boolean;
     response_details_visible?: boolean;
+    data_policy?: OrgPreferences["data_policy"];
 };
 
 export type OrgPreferencesUpdate = {
@@ -49,6 +51,7 @@ const FIELDS = [
     "quick_actions_visible",
     "response_details_visible",
     "web_search",
+    "data_policy",
 ] as const;
 
 /**
@@ -104,6 +107,12 @@ export function parseOrgPreferencesUpdate(
         if (typeof value !== "boolean")
             return { ok: false, detail: `${field} must be true or false` };
         columns[field] = value;
+    }
+
+    if (raw.data_policy !== undefined) {
+        if (!isOrgDataPolicy(raw.data_policy))
+            return { ok: false, detail: "data_policy must be standard or local_only" };
+        columns.data_policy = raw.data_policy;
     }
 
     let webSearch: Partial<WebSearchSettings> | undefined;
@@ -199,6 +208,15 @@ export async function updateOrgPreferences(
         if (!before) return { ok: false, kind: "not_found" };
 
         previous = orgPreferencesFromRow(before);
+        // Keeping work local is a protection any admin may add; taking it
+        // away lets the organization's work reach cloud models again, which
+        // is for its owners, who answer for the organization, to decide.
+        if (
+            parsed.update.columns.data_policy === "standard" &&
+            previous.data_policy !== "standard" &&
+            !isOrgOwner(role)
+        )
+            return { ok: false, kind: "owner_required" };
         const write: Record<string, unknown> = { ...parsed.update.columns };
         if (parsed.update.webSearch)
             write.web_search = webSearchSettingsToStored({
@@ -247,7 +265,11 @@ export async function updateOrgPreferences(
             orgId: params.orgId,
             action: "org.preferences.updated",
             surface: "organization",
-            detail: { fields: changed },
+            // The data policy's new value is named: whether the workspace's
+            // work may reach cloud models is what an auditor will look for.
+            detail: changed.includes("data_policy")
+                ? { fields: changed, data_policy: preferences.data_policy }
+                : { fields: changed },
         });
 
     return { ok: true, preferences: preferencesResponse(preferences) };

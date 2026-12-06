@@ -457,3 +457,66 @@ describe("keySources", () => {
         expect(keys.keySources?.claude).toBeUndefined();
     });
 });
+
+describe("an organization's data policy", () => {
+    const localFirm = (dataPolicy: string) =>
+        memoryDb({
+            members: [{ org_id: ORG, user_id: USER }],
+            organizations: [{ id: ORG, data_policy: dataPolicy }],
+        });
+
+    it("marks the keys of a local-only workspace's work, and offers no key provider", async () => {
+        const { db } = localFirm("local_only");
+        await saveApiKeyFor(orgKeyOwner(ORG), "openai", "org-openai", db);
+
+        const keys = await getEffectiveApiKeys(USER, ORG, db);
+        expect(keys.localOnly).toBe(true);
+        await expect(getEffectiveApiKeyStatus(USER, ORG, db)).resolves.toMatchObject({
+            providers: [],
+            local_only: true,
+        });
+    });
+
+    it("leaves standard workspaces and personal work as they were", async () => {
+        const { db } = localFirm("standard");
+        expect((await getEffectiveApiKeys(USER, ORG, db)).localOnly).toBeUndefined();
+        expect((await getEffectiveApiKeys(USER, null, db)).localOnly).toBeUndefined();
+        expect((await getEffectiveApiKeyStatus(USER, ORG, db)).local_only).toBeUndefined();
+    });
+
+    it("reads as standard only while the migration has not run", async () => {
+        const { db, errors } = localFirm("local_only");
+        errors.organizations = {
+            code: "42703",
+            message: 'column organizations.data_policy does not exist',
+        };
+        expect((await getEffectiveApiKeys(USER, ORG, db)).localOnly).toBeUndefined();
+    });
+
+    it("fails rather than send the work out when the policy cannot be read", async () => {
+        const { db, errors } = localFirm("local_only");
+        errors.organizations = { code: "08006", message: "connection failure" };
+        await expect(getEffectiveApiKeys(USER, ORG, db)).rejects.toThrow(
+            "Failed to read the organization's data policy",
+        );
+    });
+});
+
+describe("the deployment's data policy", () => {
+    afterEach(() => {
+        delete process.env.MODEL_PROVIDERS_ALLOWED;
+        delete process.env.WEB_SEARCH_DISABLED;
+    });
+
+    it("ignores keys of providers it rules out and names the providers it offers", async () => {
+        process.env.MODEL_PROVIDERS_ALLOWED = "bedrock,ollama";
+        process.env.WEB_SEARCH_DISABLED = "true";
+        process.env.ANTHROPIC_API_KEY = "env-claude";
+        const { db } = firm();
+
+        expect((await getUserApiKeys(USER, db)).claude ?? null).toBeNull();
+        const status = await getEffectiveApiKeyStatus(USER, ORG, db);
+        expect(status.claude).toBe(false);
+        expect(status.providers).toEqual(["bedrock", "courtlistener"]);
+    });
+});

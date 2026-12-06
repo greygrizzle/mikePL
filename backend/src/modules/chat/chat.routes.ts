@@ -1,4 +1,5 @@
 import { BACKEND_REPORTING_OWNER } from "../../lib/reportedUpstreamCodes";
+import { modelDestination } from "../../lib/llm/modelPolicy";
 import { abortable } from "../../lib/abortable";
 import {
     attachAssistantTurnSse,
@@ -742,7 +743,7 @@ chatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
             titlePromise = shouldGenerateTitle
                 ? generateAssistantChatTitle({
                       abortSignal: stream.signal,
-                      model: titleModelForChat(selectedModel, titleModel),
+                      model: titleModelForChat(selectedModel, titleModel, apiKeys),
                       message: titleMessage,
                       apiKeys,
                   })
@@ -954,6 +955,7 @@ chatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                     title:
                         chatTitle ?? lastUser?.content?.slice(0, 120) ?? null,
                     model: selectedModel,
+                    modelDestination: modelDestination(selectedModel, apiKeys),
                 },
                 persistedEvents,
             );
@@ -984,6 +986,7 @@ chatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                         projectId: resolvedProjectId,
                         title: chatTitle,
                         model: selectedModel,
+                        modelDestination: modelDestination(selectedModel, apiKeys),
                         status: stoppedTurnAuditStatus(run?.stopReason),
                     },
                     err instanceof AssistantStreamError ? err.events : null,

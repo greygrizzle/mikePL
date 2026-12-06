@@ -342,3 +342,50 @@ describe("parseOrgPreferencesUpdate", () => {
         });
     });
 });
+
+describe("an organization's data policy", () => {
+    it("reads as standard until chosen", async () => {
+        mocks.role = "member";
+        const { db } = fakeDb({});
+        await expect(
+            getOrgPreferences(db, { userId: "u1", orgId: "org-1" }),
+        ).resolves.toMatchObject({ ok: true, preferences: { data_policy: "standard" } });
+    });
+
+    it("refuses an unknown policy", () => {
+        expect(parseOrgPreferencesUpdate({ data_policy: "eu_only" })).toMatchObject({ ok: false });
+    });
+
+    it.each(["admin", "owner"])("lets an %s keep the work local, and audits the new value", async (role) => {
+        mocks.role = role;
+        const { db, updates } = fakeDb({ data_policy: "standard" });
+        await expect(update(db, { data_policy: "local_only" })).resolves.toMatchObject({
+            ok: true,
+            preferences: { data_policy: "local_only" },
+        });
+        expect(updates[0]).toMatchObject({ data_policy: "local_only" });
+        expect(mocks.recordAudit).toHaveBeenCalledWith(
+            db,
+            expect.objectContaining({
+                action: "org.preferences.updated",
+                detail: { fields: ["data_policy"], data_policy: "local_only" },
+            }),
+        );
+    });
+
+    it("lets only an owner relax it", async () => {
+        mocks.role = "admin";
+        const { db, updates } = fakeDb({ data_policy: "local_only" });
+        await expect(update(db, { data_policy: "standard" })).resolves.toEqual({
+            ok: false,
+            kind: "owner_required",
+        });
+        expect(updates).toEqual([]);
+
+        mocks.role = "owner";
+        await expect(update(db, { data_policy: "standard" })).resolves.toMatchObject({
+            ok: true,
+            preferences: { data_policy: "standard" },
+        });
+    });
+});

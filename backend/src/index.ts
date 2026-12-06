@@ -8,6 +8,7 @@ import { createServerSupabase } from "./lib/supabase";
 import { preloadDesktopJournal, recoverDesktopChatTurns } from "./modules/chat/chat.service";
 import { preloadPiModelLayer } from "./lib/llm/pi/load";
 import { isDesktopBackend } from "./lib/desktop";
+import { dataPolicyWarnings } from "./lib/dataPolicy";
 import { enforceDocumentLifecycleMigration } from "./lib/dbq/lifecycleGuard";
 import { manifestPublicKey } from "./lib/manifestSigning";
 import {
@@ -53,6 +54,9 @@ async function validateBootConfiguration(): Promise<void> {
     }
     for (const warning of extractionLauncherWarnings()) {
       log.warn(tpl`[extraction] ${warning}`);
+    }
+    for (const warning of dataPolicyWarnings()) {
+      log.warn(tpl`[data-policy] ${warning}`);
     }
     stage = "manifest-key";
     const signingKey = manifestPublicKey();

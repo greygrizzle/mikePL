@@ -15,6 +15,9 @@ import {
 } from "@/app/components/settings/WebSearchSection";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
 import { useOrgPreferencesSettings } from "@/app/hooks/useOrgPreferencesSettings";
+import { OrganizationDataPolicySection } from "@/app/components/settings/OrganizationDataPolicySection";
+import { useWorkspace } from "@/app/contexts/WorkspaceContext";
+import { isOrgOwner } from "@/app/lib/permissions";
 import { useWorkspaceSettingsScope } from "@/app/hooks/useWorkspaceSettingsScope";
 import { WorkspaceScopePending } from "@/app/components/settings/WorkspaceScopePending";
 import { notifyError } from "@/app/lib/userFacingError";
@@ -62,6 +65,7 @@ function PersonalFeatures() {
 function OrganizationFeatures({ orgId }: { orgId: string }) {
   const { preferences, loadError, retry, save } =
     useOrgPreferencesSettings(orgId);
+  const { activeOrganization } = useWorkspace();
 
   const saveToggle = async (
     field: "quick_actions_visible" | "response_details_visible",
@@ -112,6 +116,13 @@ function OrganizationFeatures({ orgId }: { orgId: string }) {
         )
       }
       webSearch={<OrganizationWebSearchSection orgId={orgId} save={save} />}
+      dataProtection={
+        <OrganizationDataPolicySection
+          dataPolicy={preferences?.data_policy}
+          isOwner={isOrgOwner(activeOrganization?.role)}
+          save={save}
+        />
+      }
     />
   );
 }
@@ -123,12 +134,15 @@ function FeaturesView({
   onQuickActionsVisible,
   onResponseDetailsVisible,
   webSearch,
+  dataProtection,
 }: {
   quickActionsVisible: boolean | undefined;
   responseDetailsVisible: boolean | undefined;
   onQuickActionsVisible: (visible: boolean) => Promise<void>;
   onResponseDetailsVisible: (visible: boolean) => Promise<void>;
   webSearch: ReactNode;
+  /** An organization's data policy; Personal has none. */
+  dataProtection?: ReactNode;
 }) {
   const [savingQuickActions, setSavingQuickActions] = useState(false);
   const [savingResponseDetails, setSavingResponseDetails] = useState(false);
@@ -185,6 +199,8 @@ function FeaturesView({
       </section>
 
       {webSearch}
+
+      {dataProtection}
     </div>
   );
 }

@@ -84,6 +84,7 @@ beforeEach(() => {
         quick_actions_visible: true,
         response_details_visible: false,
         web_search: { enabled: false, claude: "provider", openai: "provider", other: "off" },
+        data_policy: "standard",
     };
     state.save.mockImplementation(async (update: Partial<OrgPreferences>) => ({
         ...state.initial,

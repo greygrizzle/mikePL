@@ -116,6 +116,13 @@ export type ChatTurnAuditBase = {
   projectId?: string | null;
   title?: string | null;
   model?: string | null;
+  /**
+   * Where the model processed the turn: its provider and, when known, the
+   * region or endpoint host ("bedrock:eu-central-1", "ollama:local"), from
+   * llm/modelPolicy.modelDestination. Kept with the turn so the audit log
+   * shows where each conversation's material went.
+   */
+  modelDestination?: string | null;
   status?: AuditStatus;
   flags?: Record<string, unknown>;
   /**
@@ -139,6 +146,10 @@ export function chatTurnAuditEvents(
   events: unknown[] | null | undefined,
 ): AuditEventInput[] {
   const surface = base.surface ?? (base.projectId ? "project" : "assistant");
+  const detail = {
+    ...(base.flags ?? {}),
+    ...(base.modelDestination ? { model_destination: base.modelDestination } : {}),
+  };
   const rows: AuditEventInput[] = [
     {
       userId: base.userId,
@@ -151,7 +162,7 @@ export function chatTurnAuditEvents(
       projectId: base.projectId ?? null,
       chatId: base.chatId,
       model: base.model,
-      detail: base.flags && Object.keys(base.flags).length ? base.flags : null,
+      detail: Object.keys(detail).length ? detail : null,
     },
   ];
   const turnEvents = ((events ?? []) as TurnEvent[]).flatMap((ev) =>

@@ -42,4 +42,9 @@ export type ApiKeyStatus = Record<ApiKeyProvider, boolean> & {
      * offers every one.
      */
     providers?: ApiKeyProvider[];
+    /**
+     * Set when the workspace's data policy keeps its work on local models:
+     * no key provider is offered there (see orgKeepsWorkLocal).
+     */
+    local_only?: boolean;
 };

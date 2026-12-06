@@ -2056,7 +2056,15 @@ export interface OrgPreferences {
     quick_actions_visible: boolean;
     response_details_visible: boolean;
     web_search: WebSearchSettingsResponse;
+    /**
+     * Where the workspace's work may be processed: on the models the
+     * deployment allows, or on local models alone (no web search or
+     * connectors). Only owners can relax "local_only".
+     */
+    data_policy: OrgDataPolicy;
 }
+
+export type OrgDataPolicy = "standard" | "local_only";
 
 /** A change to an organization's preferences; `web_search` merges. */
 export type OrgPreferencesUpdate = Partial<

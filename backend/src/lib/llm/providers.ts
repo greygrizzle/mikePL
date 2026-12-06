@@ -8,6 +8,7 @@ import type {
 } from "./types";
 import { REASONING_LEVELS } from "./types";
 import { isDesktopBackend } from "../desktop";
+import { assertModelAllowed } from "./modelPolicy";
 
 export { ollamaAuthHeaders } from "./providerConfig";
 export { bedrockModelSupportsCachePoint } from "./models";
@@ -43,6 +44,9 @@ async function modelLayer(): Promise<ModelLayer> {
 export async function streamWithProvider(
   params: StreamChatParams,
 ): Promise<StreamChatResult> {
+  // Before anything is built or sent: the data policy is the model layer's
+  // own rule, so no caller can skip it (see modelPolicy.ts).
+  assertModelAllowed(params.model, params.apiKeys);
   const normalizedParams = {
     ...params,
     reasoning: normalizeReasoningLevelForModel(
@@ -169,5 +173,6 @@ export function fallbackReasoningLevelFromProviderError(
 export async function completeWithProvider(
   params: CompleteProviderParams,
 ): Promise<string> {
+  assertModelAllowed(params.model, params.apiKeys);
   return (await modelLayer()).complete(params);
 }
