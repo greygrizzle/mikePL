@@ -24,6 +24,7 @@ import {
     customEndpointCredentials,
     vertexCredentials,
 } from "./llm/cloudProviders";
+import { modelPolicyDenial } from "./llm/modelPolicy";
 import {
     apiKeyForConfiguredModel,
     configuredModelRequiresApiKey,
@@ -97,6 +98,8 @@ export function hasApiKeyForModel(
 ): boolean {
     const provider = providerForModel(model);
     if (apiKeys.disabledProviders?.includes(provider)) return false;
+    // A model the data policy refuses cannot run, whatever keys there are.
+    if (modelPolicyDenial(model, apiKeys)) return false;
     if (provider === "ollama") return true;
     if (provider === "openai-compatible") {
         const configured = getConfiguredModel(model);
@@ -167,6 +170,15 @@ export async function resolveEffectiveChatModel(args: {
                 args.orgId,
             );
             if (!hasApiKeyForModel(model, args.apiKeys)) {
+                const denial = modelPolicyDenial(model, args.apiKeys);
+                if (denial) {
+                    return {
+                        ok: false,
+                        status: 422,
+                        code: "model_unavailable",
+                        detail: denial,
+                    };
+                }
                 if (args.apiKeys.disabledProviders?.includes(providerForModel(model))) {
                     return {
                         ok: false,
@@ -235,24 +247,31 @@ export async function resolveEffectiveChatModel(args: {
 export function titleModelForChat(
     chatModel: string,
     titleOverride?: string | null,
+    apiKeys?: UserApiKeys,
 ): string {
+    // A title model the data policy refuses (an organization's cloud title
+    // model in a workspace that keeps its work local) gives way to the chat
+    // model, which has already passed the same policy.
+    const allowed = (model: string) => !modelPolicyDenial(model, apiKeys);
     const override = resolveModel(titleOverride, "");
-    if (override) return override;
+    if (override && allowed(override)) return override;
 
     const resolvedChatModel = resolveModel(chatModel, "");
     if (!resolvedChatModel) {
         throw new Error("A supported chat model is required for title generation");
     }
+    const cheaper = (model: string) =>
+        allowed(model) ? model : resolvedChatModel;
 
     switch (providerForModel(resolvedChatModel)) {
         case "claude":
-            return CLAUDE_LOW_MODELS[0];
+            return cheaper(CLAUDE_LOW_MODELS[0]);
         case "gemini":
-            return GEMINI_LOW_MODELS[0];
+            return cheaper(GEMINI_LOW_MODELS[0]);
         case "openai":
-            return OPENAI_LOW_MODELS[0];
+            return cheaper(OPENAI_LOW_MODELS[0]);
         case "mistral":
-            return MISTRAL_LOW_MODELS[0];
+            return cheaper(MISTRAL_LOW_MODELS[0]);
         case "openrouter":
         case "vercel":
         case "opencode-go":

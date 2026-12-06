@@ -190,3 +190,17 @@ describe("audit write failure reporting", () => {
         expect(context.level).toBe("warning");
     });
 });
+
+describe("chatTurnAuditEvents model destination", () => {
+    it("records where the model processed the turn on the chat.message row", () => {
+        const [row] = chatTurnAuditEvents(
+            { ...base, modelDestination: "bedrock:eu-central-1", flags: { stopped: true } },
+            [],
+        );
+        expect(row.detail).toEqual({ stopped: true, model_destination: "bedrock:eu-central-1" });
+    });
+
+    it("adds nothing when the destination is unknown", () => {
+        expect(chatTurnAuditEvents(base, [])[0].detail).toBeNull();
+    });
+});

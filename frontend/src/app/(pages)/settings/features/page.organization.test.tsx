@@ -16,6 +16,14 @@ const state = vi.hoisted(() => ({
     save: vi.fn(),
     notifyError: vi.fn(),
     updateQuickActionsVisible: vi.fn(),
+    role: "owner" as "owner" | "admin",
+}));
+
+vi.mock("@/app/contexts/WorkspaceContext", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/app/contexts/WorkspaceContext")>()),
+    useWorkspace: () => ({
+        activeOrganization: { id: "org-1", name: "Acme LLP", role: state.role },
+    }),
 }));
 
 vi.mock("@/app/components/settings/WorkspaceScopePending", () => ({
@@ -67,6 +75,7 @@ vi.mock("@/app/lib/userFacingError", () => ({
 
 beforeEach(() => {
     vi.clearAllMocks();
+    state.role = "owner";
     state.scope = { kind: "organization", orgId: "org-1", orgName: "Acme LLP" };
     state.initial = {
         title_model: null,
@@ -77,6 +86,7 @@ beforeEach(() => {
         quick_actions_visible: false,
         response_details_visible: true,
         web_search: { enabled: false, claude: "provider", openai: "provider", other: "off" },
+        data_policy: "standard",
     };
     state.save.mockImplementation(async (update: Partial<OrgPreferences>) => ({
         ...state.initial,
@@ -150,5 +160,44 @@ describe("FeaturesPage in an organization's workspace", () => {
         state.scope = { kind: "loading" };
         render(<FeaturesPage />);
         expect(screen.getByText("Loading the workspace")).toBeInTheDocument();
+    });
+});
+
+describe("an organization's data protection", () => {
+    const localSwitch = () =>
+        screen.getByRole("switch", { name: "Keep work on local models" });
+
+    it("keeps the workspace's work on local models when switched on", async () => {
+        state.role = "admin";
+        const user = userEvent.setup();
+        render(<FeaturesPage />);
+        expect(localSwitch()).toHaveAttribute("aria-checked", "false");
+
+        await user.click(localSwitch());
+
+        expect(state.save).toHaveBeenCalledWith({ data_policy: "local_only" });
+        await waitFor(() =>
+            expect(localSwitch()).toHaveAttribute("aria-checked", "true"),
+        );
+    });
+
+    it("lets only an owner switch it off, and says so", () => {
+        state.role = "admin";
+        state.initial = { ...state.initial, data_policy: "local_only" };
+        render(<FeaturesPage />);
+        expect(localSwitch()).toBeDisabled();
+        expect(
+            screen.getByText("Only an organization owner can turn this off."),
+        ).toBeInTheDocument();
+    });
+
+    it("lets an owner switch it off", async () => {
+        state.initial = { ...state.initial, data_policy: "local_only" };
+        const user = userEvent.setup();
+        render(<FeaturesPage />);
+
+        await user.click(localSwitch());
+
+        expect(state.save).toHaveBeenCalledWith({ data_policy: "standard" });
     });
 });

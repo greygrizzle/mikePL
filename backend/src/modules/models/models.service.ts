@@ -30,6 +30,7 @@ import type { Db } from "../../lib/supabase";
 import { ollamaAuthHeaders as authHeaders } from "../../lib/llm/providers";
 import { isSupportedOpenCodeGoModel } from "../../lib/llm/models";
 import { configuredEndpointSummaries } from "../../lib/llm/registry";
+import { modelPolicyDenial } from "../../lib/llm/modelPolicy";
 import { getEffectiveApiKeys, getUserApiKeys } from "../../lib/providerCredentials/index";
 
 function catalogPrice(value: unknown): string | undefined {
@@ -92,11 +93,13 @@ export async function listOllamaModels(): Promise<LocalModel[]> {
         });
         if (!r.ok) return [];
         const data = (await r.json()) as { data?: { id: string }[] };
-        return (data.data ?? []).map((m) => ({
-            id: `ollama/${m.id}`,
-            label: `${m.id} (local)`,
-            group: "Local",
-        }));
+        return (data.data ?? []).flatMap((m) => {
+            const id = `ollama/${m.id}`;
+            // Ollama's cloud models run on ollama.com, not here; the data
+            // policy decides whether they may be offered at all.
+            if (modelPolicyDenial(id)) return [];
+            return [{ id, label: `${m.id} (local)`, group: "Local" }];
+        });
     } catch {
         return [];
     }
@@ -109,7 +112,7 @@ export async function listConfiguredModels(
 ): Promise<ConfiguredCatalogModel[]> {
     const apiKeys = await getUserApiKeys(userId, db);
     return configuredEndpointSummaries(apiKeys).flatMap((model) =>
-        model.available
+        model.available && !modelPolicyDenial(model.id, apiKeys)
             ? [
                   {
                       id: model.id,

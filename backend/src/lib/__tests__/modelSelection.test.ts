@@ -347,3 +347,32 @@ it("preserves a configured endpoint whose name is also a removed hosted model", 
         resetModelRegistryCache();
     }
 });
+
+describe("model selection under a data policy", () => {
+    const db = {} as Db;
+
+    it("falls back to the chat model when the title model would leave a local-only workspace", () => {
+        const local = { localOnly: true };
+        expect(titleModelForChat("ollama/bielik", "claude-haiku-4-5", local)).toBe("ollama/bielik");
+        expect(titleModelForChat("ollama/bielik", "ollama/qwen3.6", local)).toBe("ollama/qwen3.6");
+    });
+
+    it("hides a refused model and names the policy when it is asked for", async () => {
+        const local = { claude: "key", localOnly: true };
+        expect(hasApiKeyForModel("claude-sonnet-5-5", local)).toBe(false);
+        expect(hasApiKeyForModel("ollama/bielik", local)).toBe(true);
+        await expect(
+            resolveEffectiveChatModel({
+                requested: "claude-sonnet-5-5",
+                apiKeys: local,
+                userId: "user-1",
+                db,
+            }),
+        ).resolves.toMatchObject({
+            ok: false,
+            status: 422,
+            code: "model_unavailable",
+            detail: expect.stringMatching(/local models/),
+        });
+    });
+});

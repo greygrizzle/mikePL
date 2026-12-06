@@ -36,7 +36,21 @@ export type OrgPreferences = {
     quick_actions_visible: boolean;
     response_details_visible: boolean;
     web_search: WebSearchSettings;
+    /**
+     * Where the workspace's work may be processed: "standard" on the models
+     * the deployment allows, "local_only" on local models alone, with no web
+     * search or connectors (docs/data-policy.md). The credential store reads
+     * it for every piece of work (orgKeepsWorkLocal).
+     */
+    data_policy: OrgDataPolicy;
 };
+
+export const ORG_DATA_POLICIES = ["standard", "local_only"] as const;
+export type OrgDataPolicy = (typeof ORG_DATA_POLICIES)[number];
+
+export function isOrgDataPolicy(value: unknown): value is OrgDataPolicy {
+    return (ORG_DATA_POLICIES as readonly unknown[]).includes(value);
+}
 
 export const ORG_PREFERENCE_MODEL_FIELDS = [
     "title_model",
@@ -49,7 +63,7 @@ export type OrgPreferenceModelField =
     (typeof ORG_PREFERENCE_MODEL_FIELDS)[number];
 
 export const ORG_PREFERENCE_COLUMNS =
-    "title_model, tabular_model, memory_curator_model, subagent_model, subagent_reasoning, quick_actions_visible, response_details_visible, web_search";
+    "title_model, tabular_model, memory_curator_model, subagent_model, subagent_reasoning, quick_actions_visible, response_details_visible, web_search, data_policy";
 
 /** What an organization that has chosen nothing gets: the app's defaults. */
 export const DEFAULT_ORG_PREFERENCES: OrgPreferences = {
@@ -61,6 +75,7 @@ export const DEFAULT_ORG_PREFERENCES: OrgPreferences = {
     quick_actions_visible: true,
     response_details_visible: false,
     web_search: DEFAULT_WEB_SEARCH_SETTINGS,
+    data_policy: "standard",
 };
 
 function optionalString(value: unknown): string | null {
@@ -88,6 +103,9 @@ export function orgPreferencesFromRow(row: unknown): OrgPreferences {
                 ? record.response_details_visible
                 : DEFAULT_ORG_PREFERENCES.response_details_visible,
         web_search: webSearchSettingsFromStored(record.web_search),
+        data_policy: isOrgDataPolicy(record.data_policy)
+            ? record.data_policy
+            : DEFAULT_ORG_PREFERENCES.data_policy,
     };
 }
 
@@ -103,7 +121,7 @@ export function isOrgPreferencesNotMigrated(error: unknown): boolean {
     const text = typeof message === "string" ? message : "";
     return (
         (code === "42703" || code === "PGRST204") &&
-        /title_model|tabular_model|memory_curator_model|subagent_|quick_actions_visible|response_details_visible|web_search/.test(
+        /title_model|tabular_model|memory_curator_model|subagent_|quick_actions_visible|response_details_visible|web_search|data_policy/.test(
             text,
         )
     );

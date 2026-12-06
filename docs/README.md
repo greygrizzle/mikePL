@@ -9,6 +9,10 @@
 - [Troubleshooting](troubleshooting.md) — common local and production problems
 - [Safe local testing](safe-local-testing.md) — disposable resources, synthetic
   documents, and secret handling
+- [Data policy](data-policy.md) — where model requests may go: allowed
+  providers, regions and endpoints, web search, and local-only workspaces
+- [Wdrożenie w polskiej kancelarii](pl/wdrozenie-rodo.md) — RODO and
+  professional-secrecy checklist for a Polish law firm (in Polish)
 
 ## Features and clients
 

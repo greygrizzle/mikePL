@@ -112,6 +112,7 @@ variables, and the [Sentry data audit](docs/sentry-data-audit.md).
 - [Google Workspace: Drive, Gmail, and Calendar](docs/google-workspace.md)
 - [CourtListener integration](docs/courtlistener.md)
 - [Microsoft Word add-in](word-addin/README.md)
+- [Data policy: allowed providers, regions and local-only workspaces](docs/data-policy.md)
 - [Tamper-evident exports](docs/tamper-evident-exports.md)
 - [Safe local testing](docs/safe-local-testing.md)
 - [Preset contract templates and publisher credits](docs/preset-templates.md)

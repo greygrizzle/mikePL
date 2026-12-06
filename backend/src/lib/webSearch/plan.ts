@@ -1,3 +1,4 @@
+import { dataPolicy } from "../dataPolicy";
 import { isDesktopBackend } from "../desktop";
 import { providerForModel } from "../llm/models";
 import { defaultWebSearchSettings } from "./settings";
@@ -11,7 +12,10 @@ import type { KeyedWebSearchAccount, WebSearchAccount } from "./types";
 
 export type WebSearchPlan = "provider" | WebSearchService;
 
-export type WebSearchKeys = Partial<Record<WebSearchBackend, string | null>>;
+export type WebSearchKeys = Partial<Record<WebSearchBackend, string | null>> & {
+    /** The work keeps to local models (UserApiKeys.localOnly): no search leaves. */
+    localOnly?: boolean;
+};
 
 // Gemini has a search tool too, but Google requires its search suggestions to
 // be shown wherever results are used, so Mike does not offer it. OpenRouter
@@ -34,6 +38,10 @@ export function webSearchPlanFor(
     keys: WebSearchKeys | null | undefined,
 ): WebSearchPlan | null {
     if (!settings.enabled) return null;
+    // A search query carries the matter's facts to the search provider, so
+    // the deployment's data policy and a local-only workspace both rule it
+    // out, whatever the person or organization chose.
+    if (dataPolicy().webSearchDisabled || keys?.localOnly) return null;
     const family = familyOf(model);
     const choice = settings[family] ?? defaultWebSearchSettings()[family];
     if (!choice || choice === "off") return null;

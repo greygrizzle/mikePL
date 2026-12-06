@@ -27,6 +27,7 @@ import {
 } from "../llm/cloudProviders";
 import { WEB_SEARCH_BACKENDS } from "../webSearch";
 import { isDesktopBackend, isProviderOffered } from "../desktop";
+import { dataPolicy, restrictsModelProviders } from "../dataPolicy";
 import {
     type ConnectorOwner,
     personalConnectorOwner,
@@ -295,6 +296,12 @@ export async function getEffectiveApiKeyStatus(
         await loadStatusRows(orgKeyOwner(orgId), db),
         "org",
     );
+    // A workspace that keeps its work local offers no key provider: its
+    // models are the local ones, which need no key.
+    if (await orgKeepsWorkLocal(orgId, db)) {
+        status.providers = [];
+        status.local_only = true;
+    }
     return status;
 }
 
@@ -311,6 +318,12 @@ async function loadStatusRows(owner: ApiKeyOwner, db: Db): Promise<StatusRow[]> 
         throw error;
     }
     return (data ?? []) as StatusRow[];
+}
+
+/** Whether the data policy takes providers away, so the key status must name those offered. */
+function restrictsDeploymentProviders(): boolean {
+    const policy = dataPolicy();
+    return restrictsModelProviders(policy) || policy.webSearchDisabled;
 }
 
 /** The deployment's own keys, as a status: what sits under every owner. */
@@ -362,7 +375,8 @@ function envApiKeyStatus(): ApiKeyStatus {
             status.sources[provider] = "env";
         }
     }
-    if (isDesktopBackend()) status.providers = PROVIDERS.filter(isProviderOffered);
+    if (isDesktopBackend() || restrictsDeploymentProviders())
+        status.providers = PROVIDERS.filter(isProviderOffered);
     return status;
 }
 
@@ -616,7 +630,34 @@ export async function getEffectiveApiKeys(
         await readCourtListenerConnection({ userId, orgId }, db),
     );
     overlayKeyRows(apiKeys, await loadKeyRows(orgKeyOwner(orgId), db), "org");
+    // Travels with the keys to every model request of this work, where the
+    // model layer refuses anything but a local model (llm/modelPolicy.ts).
+    if (await orgKeepsWorkLocal(orgId, db)) apiKeys.localOnly = true;
     return apiKeys;
+}
+
+/**
+ * Whether an organization's data policy keeps its work on local models.
+ * A failed read throws rather than reading as "standard": that would send
+ * the organization's work to a cloud model its owners ruled out. Only a
+ * database that has not run 20261206_01_org_data_policy.sql, where no
+ * organization can have chosen it, reads as "standard".
+ */
+export async function orgKeepsWorkLocal(orgId: string, db: Db): Promise<boolean> {
+    const { data, error } = await db
+        .from("organizations")
+        .select("data_policy")
+        .eq("id", orgId)
+        .maybeSingle();
+    if (error) {
+        const { code, message } = error as { code?: string; message?: string };
+        if ((code === "42703" || code === "PGRST204") && /data_policy/.test(message ?? ""))
+            return false;
+        throw new AppError("settings.read_failed", "Failed to read the organization's data policy", {
+            cause: error,
+        });
+    }
+    return (data as { data_policy?: unknown } | null)?.data_policy === "local_only";
 }
 
 export function saveUserApiKey(

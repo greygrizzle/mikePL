@@ -118,6 +118,13 @@ export type UserApiKeys = {
      * deployment's key either: the user chose their own account.
      */
     unusableProviders?: readonly string[];
+    /**
+     * The work these keys run belongs to a workspace whose data policy keeps
+     * it on local models (organizations.data_policy = 'local_only'). The
+     * model layer refuses every other model (llm/modelPolicy.ts), and the
+     * assistant offers no web search or connector there.
+     */
+    localOnly?: boolean;
     claude?: string | null;
     gemini?: string | null;
     openai?: string | null;
@@ -165,7 +172,11 @@ export type ApiKeyOrigin = "env" | "user" | "org";
 /** The UserApiKeys fields that hold a key. */
 export type ApiKeyName = Exclude<
     keyof UserApiKeys,
-    "disabledProviders" | "unusableProviders" | "providerSettings" | "keySources"
+    | "disabledProviders"
+    | "unusableProviders"
+    | "localOnly"
+    | "providerSettings"
+    | "keySources"
 >;
 
 export type ProviderSettings = {

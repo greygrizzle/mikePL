@@ -435,8 +435,8 @@ export async function runLLMStream(params: {
     db,
     write: unsafeWrite,
     extraTools,
-    includeResearchTools = true,
-    webSearch = null,
+    includeResearchTools: requestedResearchTools = true,
+    webSearch: requestedWebSearch = null,
     includeAskInputs = true,
     connectorApprovals = false,
     allowDocumentMutation = true,
@@ -464,10 +464,17 @@ export async function runLLMStream(params: {
       ? unsafeWrite(sanitizeAssistantSseChunk(chunk), opts)
       : unsafeWrite(sanitizeAssistantSseChunk(chunk));
   const isSubagent = subagentRun !== undefined;
+  // A workspace that keeps its work on local models sends nothing out
+  // through tools either: no case-law service, web search or connector sees
+  // the conversation (docs/data-policy.md).
+  const keepsWorkLocal = apiKeys?.localOnly === true;
+  const includeResearchTools = requestedResearchTools && !keepsWorkLocal;
+  const webSearch = keepsWorkLocal ? null : requestedWebSearch;
   const researchTools = includeResearchTools ? COURTLISTENER_TOOLS : [];
   // The person's own connections for the workspace this conversation is in.
-  const connectorTools =
-    subagentRun?.connectorTools ??
+  const connectorTools = keepsWorkLocal
+    ? []
+    : subagentRun?.connectorTools ??
     (await (async () => {
       const owner = { userId, orgId: await teamOrgIdOf(db, orgId) };
       return [
@@ -1055,7 +1062,10 @@ export async function runLLMStream(params: {
         const permittedCalls = calls.filter(
           (c) =>
             (allowDocumentMutation || !isDocumentMutatingTool(c.name)) &&
-            (!isSubagent || !SUBAGENT_EXCLUDED_TOOL_NAMES.has(c.name)),
+            (!isSubagent || !SUBAGENT_EXCLUDED_TOOL_NAMES.has(c.name)) &&
+            // Named from memory, a case-law call would still reach the
+            // service; a local-only workspace sends it nowhere.
+            (!keepsWorkLocal || !c.name.startsWith("courtlistener_")),
         );
         const webCalls = permittedCalls.filter((c) => webToolNames.has(c.name));
         const delegateCalls = permittedCalls.filter(

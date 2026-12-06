@@ -4,7 +4,7 @@ import type { Db } from "./supabase";
 import { ACCOUNT_MODEL_LABELS, resolveModel } from "./llm/models";
 import { getConfiguredModel } from "./llm/registry";
 import { log, tpl } from "./log";
-import { isProviderOffered, notOfferedOnDesktopMessage } from "./desktop";
+import { isProviderOffered, notOfferedMessage } from "./desktop";
 
 export type RouterSlug =
     | "openrouter"
@@ -104,7 +104,7 @@ export async function resolveRequestedModel(
     if (!isProviderOffered(router)) {
         if (onOutsideSelection === "throw") {
             throw new ProviderConfigurationError(
-                notOfferedOnDesktopMessage(ROUTER_LABELS[router]),
+                notOfferedMessage(ROUTER_LABELS[router]),
             );
         }
         return fallback;
