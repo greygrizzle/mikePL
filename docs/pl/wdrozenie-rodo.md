@@ -75,6 +75,9 @@ blokuje.
 - Nie instaluj konektorów (Slack, Google, MCP), których kancelaria nie
   potrzebuje. Instalowane ustaw jako *Read-only* albo z zatwierdzaniem zapisu
   (Settings → Connectors → Manage).
+- Kancelaria z Microsoft 365 może podłączyć SharePoint i OneDrive tylko do
+  odczytu, z aplikacją zarejestrowaną we własnej dzierżawie Entra ID: zob.
+  [sharepoint.md](sharepoint.md).
 
 ## Etap 1: przestrzenie robocze z poziomem poufności
 

@@ -24,6 +24,8 @@
   asynchronous learning, deletion, and operations
 - [Google Workspace](google-workspace.md) — Drive, Gmail, and Calendar
   connectors: setup, permissions, approvals, limits, and acceptance tests
+- [SharePoint and OneDrive](sharepoint.md) — read-only Microsoft Graph
+  connector, Entra ID app registration ([po polsku](pl/sharepoint.md))
 - [CourtListener integration](courtlistener.md) — live US case-law tools and
   optional bulk data
 - [Web search](web-search.md) — provider search and search services, page
