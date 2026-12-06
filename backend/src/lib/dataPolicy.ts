@@ -10,6 +10,8 @@
 //   MODEL_REGIONS_ALLOWED        cloud regions model requests may run in
 //   MODEL_ENDPOINT_HOSTS_ALLOWED endpoint hosts (Azure, custom, configured)
 //   WEB_SEARCH_DISABLED          no web search or page reading anywhere
+//   PSEUDONYMIZE_IDENTIFIERS     replace PESEL, NIP, account numbers and other
+//                                identifiers before text reaches a cloud model
 //
 // Shared kernel and deliberately a leaf: lib/desktop.ts, the credential
 // store and the model layer all read it, so it imports nothing of Mike's.
@@ -22,6 +24,8 @@ export type DataPolicy = {
     /** Lowercased hostnames; null when unrestricted. */
     endpointHosts: ReadonlySet<string> | null;
     webSearchDisabled: boolean;
+    /** Identifiers are pseudonymized for every cloud model (llm/pseudonymize). */
+    pseudonymizeIdentifiers: boolean;
 };
 
 /** Every model provider Mike knows, as MODEL_PROVIDERS_ALLOWED names them. */
@@ -66,6 +70,7 @@ export function dataPolicy(env: NodeJS.ProcessEnv = process.env): DataPolicy {
         modelRegions: regions.length ? regions : null,
         endpointHosts: hosts.length ? new Set(hosts) : null,
         webSearchDisabled: truthy(env.WEB_SEARCH_DISABLED),
+        pseudonymizeIdentifiers: truthy(env.PSEUDONYMIZE_IDENTIFIERS),
     };
 }
 

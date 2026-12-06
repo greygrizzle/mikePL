@@ -2143,7 +2143,7 @@ export interface OrgPreferences {
     data_policy: OrgDataPolicy;
 }
 
-export type OrgDataPolicy = "standard" | "local_only";
+export type OrgDataPolicy = "standard" | "pseudonymize" | "local_only";
 
 /** A change to an organization's preferences; `web_search` merges. */
 export type OrgPreferencesUpdate = Partial<

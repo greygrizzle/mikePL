@@ -17,9 +17,11 @@ import { notifyError } from "@/app/lib/userFacingError";
 
 /**
  * Settings > Features > Data protection, in an organization's workspace:
- * whether its work stays on local models. Any owner or admin can turn it
- * on; only an owner can turn it off again, because that lets the
- * organization's work reach cloud models. The server decides either way.
+ * whether identifiers are pseudonymized before they reach a cloud model, and
+ * whether its work stays on local models altogether. Any owner or admin can
+ * add a protection; only an owner can take one away, because that lets more
+ * of the organization's material reach cloud models. The server decides
+ * either way.
  */
 export function OrganizationDataPolicySection({
   dataPolicy,
@@ -33,28 +35,74 @@ export function OrganizationDataPolicySection({
 }) {
   const [saving, setSaving] = useState(false);
   const localOnly = dataPolicy === "local_only";
-  const lockedForCaller = localOnly && !isOwner;
+  const pseudonymize = dataPolicy === "pseudonymize";
+  const localLockedForCaller = localOnly && !isOwner;
+  const pseudonymizeLockedForCaller = pseudonymize && !isOwner;
 
-  const setLocalOnly = async (checked: boolean) => {
-    const next: OrgDataPolicy = checked ? "local_only" : "standard";
+  const choose = async (next: OrgDataPolicy, action: string) => {
     setSaving(true);
     try {
       await save({ data_policy: next });
     } catch (error) {
-      // The switch reads the saved preferences, so it stays where it was.
-      notifyError(error, {
-        action: checked ? "keep work on local models" : "allow cloud models",
-        onRetry: () => void setLocalOnly(checked),
-      });
+      // The switches read the saved preferences, so they stay where they were.
+      notifyError(error, { action, onRetry: () => void choose(next, action) });
     } finally {
       setSaving(false);
     }
   };
+  const setLocalOnly = (checked: boolean) =>
+    choose(
+      checked ? "local_only" : "standard",
+      checked ? "keep work on local models" : "allow cloud models",
+    );
+  const setPseudonymize = (checked: boolean) =>
+    choose(
+      checked ? "pseudonymize" : "standard",
+      checked ? "pseudonymize identifiers" : "stop pseudonymizing identifiers",
+    );
+  const placeholder = (
+    <div
+      className="h-5 w-9 shrink-0 animate-pulse rounded-full bg-app-surface"
+      aria-hidden="true"
+    />
+  );
 
   return (
     <section className="space-y-3">
       <SettingsHeading id="data-protection">Data protection</SettingsHeading>
       <GlassCardUI>
+        <SettingsRow>
+          <div className="min-w-0 space-y-1">
+            <SettingsLabel>Pseudonymize identifiers</SettingsLabel>
+            <SettingsDescription>
+              Before anything reaches a cloud model, PESEL, NIP, REGON and KRS
+              numbers, bank accounts, identity card, passport and land register
+              numbers, e-mail addresses and phone numbers are replaced with
+              tokens such as [PESEL_1]. Answers show the real values again.
+              Names, addresses and the facts of a matter are still sent.
+            </SettingsDescription>
+            {localOnly ? (
+              <SettingsDescription>
+                Not needed while work stays on local models.
+              </SettingsDescription>
+            ) : pseudonymizeLockedForCaller ? (
+              <SettingsDescription>
+                Only an organization owner can turn this off.
+              </SettingsDescription>
+            ) : null}
+          </div>
+          {dataPolicy === undefined ? (
+            placeholder
+          ) : (
+            <ToggleSwitchUI
+              checked={pseudonymize}
+              disabled={saving || localOnly || pseudonymizeLockedForCaller}
+              aria-busy={saving}
+              aria-label="Pseudonymize identifiers"
+              onCheckedChange={(checked) => void setPseudonymize(checked)}
+            />
+          )}
+        </SettingsRow>
         <SettingsRow>
           <div className="min-w-0 space-y-1">
             <SettingsLabel>Keep work on local models</SettingsLabel>
@@ -64,21 +112,18 @@ export function OrganizationDataPolicySection({
               research and connectors are off here. Use it for matters whose
               material must not leave the firm.
             </SettingsDescription>
-            {lockedForCaller ? (
+            {localLockedForCaller ? (
               <SettingsDescription>
                 Only an organization owner can turn this off.
               </SettingsDescription>
             ) : null}
           </div>
           {dataPolicy === undefined ? (
-            <div
-              className="h-5 w-9 shrink-0 animate-pulse rounded-full bg-app-surface"
-              aria-hidden="true"
-            />
+            placeholder
           ) : (
             <ToggleSwitchUI
               checked={localOnly}
-              disabled={saving || lockedForCaller}
+              disabled={saving || localLockedForCaller}
               aria-busy={saving}
               aria-label="Keep work on local models"
               onCheckedChange={(checked) => void setLocalOnly(checked)}

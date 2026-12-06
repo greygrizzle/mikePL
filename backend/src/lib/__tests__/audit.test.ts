@@ -203,4 +203,15 @@ describe("chatTurnAuditEvents model destination", () => {
     it("adds nothing when the destination is unknown", () => {
         expect(chatTurnAuditEvents(base, [])[0].detail).toBeNull();
     });
+
+    it("records that the turn's identifiers were pseudonymized", () => {
+        const [row] = chatTurnAuditEvents(
+            { ...base, modelDestination: "claude", pseudonymized: true },
+            [],
+        );
+        expect(row.detail).toEqual({ model_destination: "claude", identifiers_pseudonymized: true });
+        expect(
+            chatTurnAuditEvents({ ...base, pseudonymized: false }, [])[0].detail,
+        ).toBeNull();
+    });
 });

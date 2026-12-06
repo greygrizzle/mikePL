@@ -125,6 +125,12 @@ export type UserApiKeys = {
      * assistant offers no web search or connector there.
      */
     localOnly?: boolean;
+    /**
+     * The workspace's data policy asks for identifiers (PESEL, NIP, account
+     * numbers…) to be replaced with tokens before any text reaches a cloud
+     * model (organizations.data_policy = 'pseudonymize'). See llm/pseudonymize.
+     */
+    pseudonymize?: boolean;
     claude?: string | null;
     gemini?: string | null;
     openai?: string | null;
@@ -175,6 +181,7 @@ export type ApiKeyName = Exclude<
     | "disabledProviders"
     | "unusableProviders"
     | "localOnly"
+    | "pseudonymize"
     | "providerSettings"
     | "keySources"
 >;

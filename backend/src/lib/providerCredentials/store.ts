@@ -28,6 +28,7 @@ import {
 import { WEB_SEARCH_BACKENDS } from "../webSearch";
 import { isDesktopBackend, isProviderOffered } from "../desktop";
 import { dataPolicy, restrictsModelProviders } from "../dataPolicy";
+import { isOrgDataPolicy, type OrgDataPolicy } from "../orgPreferences";
 import {
     type ConnectorOwner,
     personalConnectorOwner,
@@ -631,19 +632,27 @@ export async function getEffectiveApiKeys(
     );
     overlayKeyRows(apiKeys, await loadKeyRows(orgKeyOwner(orgId), db), "org");
     // Travels with the keys to every model request of this work, where the
-    // model layer refuses anything but a local model (llm/modelPolicy.ts).
-    if (await orgKeepsWorkLocal(orgId, db)) apiKeys.localOnly = true;
+    // model layer refuses anything but a local model (llm/modelPolicy.ts) or
+    // pseudonymizes what a cloud model is sent (llm/pseudonymize).
+    const policy = await readOrgDataPolicy(orgId, db);
+    if (policy === "local_only") apiKeys.localOnly = true;
+    if (policy === "pseudonymize") apiKeys.pseudonymize = true;
     return apiKeys;
 }
 
-/**
- * Whether an organization's data policy keeps its work on local models.
- * A failed read throws rather than reading as "standard": that would send
- * the organization's work to a cloud model its owners ruled out. Only a
- * database that has not run 20261206_01_org_data_policy.sql, where no
- * organization can have chosen it, reads as "standard".
- */
+/** Whether an organization's data policy keeps its work on local models. */
 export async function orgKeepsWorkLocal(orgId: string, db: Db): Promise<boolean> {
+    return (await readOrgDataPolicy(orgId, db)) === "local_only";
+}
+
+/**
+ * An organization's data policy. A failed read throws rather than reading as
+ * "standard": that would send the organization's work to a cloud model, or
+ * send it unpseudonymized, against its owners' choice. Only a database that
+ * has not run 20261206_01_org_data_policy.sql, where no organization can have
+ * chosen a policy, reads as "standard".
+ */
+export async function readOrgDataPolicy(orgId: string, db: Db): Promise<OrgDataPolicy> {
     const { data, error } = await db
         .from("organizations")
         .select("data_policy")
@@ -652,12 +661,17 @@ export async function orgKeepsWorkLocal(orgId: string, db: Db): Promise<boolean>
     if (error) {
         const { code, message } = error as { code?: string; message?: string };
         if ((code === "42703" || code === "PGRST204") && /data_policy/.test(message ?? ""))
-            return false;
+            return "standard";
         throw new AppError("settings.read_failed", "Failed to read the organization's data policy", {
             cause: error,
         });
     }
-    return (data as { data_policy?: unknown } | null)?.data_policy === "local_only";
+    const value = (data as { data_policy?: unknown } | null)?.data_policy;
+    if (value === null || value === undefined) return "standard";
+    if (isOrgDataPolicy(value)) return value;
+    // A value this backend does not know comes from a newer one: treat it as
+    // the strictest policy rather than as none.
+    return "local_only";
 }
 
 export function saveUserApiKey(

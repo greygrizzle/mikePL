@@ -12,8 +12,10 @@ There are two levels:
   bounds everything: no person or organization can choose a provider, region,
   endpoint or search outside it.
 - **An organization's data policy**, set by its owners and admins in
-  **Settings → Features → Data protection** while in its workspace. "Keep work
-  on local models" restricts that workspace's work to local models.
+  **Settings → Features → Data protection** while in its workspace.
+  "Pseudonymize identifiers" replaces identifiers with tokens before they
+  reach a cloud model; "Keep work on local models" restricts that workspace's
+  work to local models.
 
 Without any of the variables below and with every organization on the
 default, Mike behaves exactly as before.
@@ -26,6 +28,7 @@ default, Mike behaves exactly as before.
 | `MODEL_REGIONS_ALLOWED` | Comma-separated cloud regions requests may run in; a trailing `*` is a prefix wildcard (`eu-*`, `europe-*`). Unset: any region. |
 | `MODEL_ENDPOINT_HOSTS_ALLOWED` | Comma-separated hostnames for endpoint-addressed providers (Azure OpenAI, Azure AI Foundry, a custom endpoint, a configured cloud model). A host does not admit its subdomains. |
 | `WEB_SEARCH_DISABLED` | `true`: no web search and no page reading, whatever anyone has chosen. Search services disappear from Settings. |
+| `PSEUDONYMIZE_IDENTIFIERS` | `true`: every request to a cloud model, in every workspace, has its identifiers pseudonymized (see below). |
 
 ### How a model is judged
 
@@ -65,6 +68,57 @@ The backend logs `[data-policy]` warnings at boot for an unknown provider
 name, a provider whose region cannot be checked, endpoint providers allowed
 without a host list, error reports still going to the Mike project's Sentry,
 and web search not disabled.
+
+## Pseudonymized identifiers
+
+With `PSEUDONYMIZE_IDENTIFIERS=true`, or in a workspace whose owners turned on
+**Pseudonymize identifiers**, the model layer replaces identifiers with tokens
+in everything a cloud model is sent, and puts the real values back in
+everything Mike receives from it:
+
+| Token | Identifier | How it is recognised |
+| --- | --- | --- |
+| `[PESEL_n]` | PESEL | 11 digits, check digit and a valid date of birth |
+| `[NIP_n]` | NIP | 10 digits, with or without dashes or `PL`, check digit |
+| `[REGON_n]` | REGON | 14 digits with check digit; 9 digits with check digit after the word "REGON" |
+| `[KRS_n]` | KRS number | 10 digits after the word "KRS" |
+| `[RACHUNEK_n]` | Polish bank account (NRB or IBAN) | 26 digits, with or without `PL` and spaces, IBAN check |
+| `[DOWOD_n]` | identity card | 3 letters and 6 digits, check digit |
+| `[PASZPORT_n]` | passport | 2 letters and 7 digits after the word "paszport" or "passport" |
+| `[KW_n]` | land and mortgage register | `WA1M/00012345/1`, check digit |
+| `[EMAIL_n]` | e-mail address | |
+| `[TELEFON_n]` | phone number | `+48`/`0048`, or 9 digits after "tel.", "telefon", "kom." |
+
+What this covers:
+
+- The system prompt, every message (and replayed reasoning), and every tool
+  result: documents read, search hits, table cells.
+- Streamed answers and reasoning, the final answer, titles and other one-shot
+  completions are restored before anyone sees or stores them. A token split
+  across streamed chunks is held back until it is complete.
+- Tool calls run with the real values, so finding a document by a PESEL or
+  editing a clause that contains a NIP still works. The exceptions are web
+  search, page reading and CourtListener: those send their input to a public
+  service, so they receive the tokens.
+- The same identifier always gets the same token within a request, and tokens
+  are numbered in order of appearance, so a provider's prompt cache keeps
+  working. The mapping is held in memory for one request and never stored.
+- Local models (local Ollama, configured models declared `location: "local"`)
+  get the real values: nothing sent to them leaves the deployment.
+- Each chat turn's `chat.message` audit row records
+  `detail.identifiers_pseudonymized: true`.
+
+What it does not do: names, addresses, dates and the facts of a matter are
+still sent. The result is pseudonymized personal data in the sense of
+Article 4(5) GDPR, not anonymous data: it reduces what a provider receives
+(data minimisation, Article 25) and does not replace a lawful basis, a data
+processing agreement or the deployment's region policy. For matters whose
+material must not leave the firm at all, use a local-only workspace.
+
+A workspace's three data policies are ordered: standard, pseudonymize,
+local-only. Any owner or admin can move it to a stricter one; only an owner
+can move it to a looser one. Existing deployments must apply
+`backend/migrations/20261206_02_org_data_policy_pseudonymize.sql` as well.
 
 ## Local-only workspaces
 
