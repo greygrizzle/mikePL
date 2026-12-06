@@ -130,6 +130,34 @@ Ograniczenia, które trzeba uwzględnić w DPIA:
 Istniejące wdrożenie musi wykonać migrację
 `backend/migrations/20261206_02_org_data_policy_pseudonymize.sql`.
 
+## Etap 3: polskie źródła prawa
+
+`POLISH_LEGAL_SOURCES=true` w `backend/.env` daje asystentowi dostęp do:
+
+- aktów prawnych z bazy ELI Sejmu (to samo źródło co ISAP): wyszukiwanie po
+  tytule, stan prawny (najnowszy tekst jednolity i nowelizacje, które
+  wchodzą w życie po nim, także przyszłe), treść artykułu i wyszukiwanie w
+  akcie;
+- orzeczeń z SAOS: wyszukiwanie po treści lub sygnaturze, odczyt orzeczenia.
+
+Asystent ma sprawdzać stan prawny przed powołaniem przepisu, cytować tekst
+jednolity z Dz.U., potwierdzać sygnaturę przed jej przytoczeniem i podawać
+link do źródła.
+
+Ograniczenia:
+
+- SAOS zawiera aktualne orzeczenia sądów powszechnych. Orzeczenia SN kończą
+  się w połowie 2016 r., TK w 2015 r., a KIO w 2018 r. Orzeczeń sądów
+  administracyjnych nie ma wcale. Brak wyniku nie znaczy, że orzeczenie nie
+  istnieje.
+- Tekst ujednolicony Kancelarii Sejmu nie jest publikacją urzędową.
+  Asystent go cytuje, ale powołuje tekst jednolity.
+
+Zapytanie do ELI i SAOS zawiera szukane słowa, więc narzędzia nie działają w
+przestrzeni „tylko modele lokalne”. Przy włączonej pseudonimizacji dostają
+tokeny, nie identyfikatory. Szczegóły:
+[Polish legal sources](../polish-legal-sources.md).
+
 ## Rozliczalność
 
 - Każda tura czatu ma w dzienniku audytu (`chat.message`) pole

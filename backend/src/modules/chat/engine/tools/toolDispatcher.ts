@@ -30,6 +30,7 @@ import {
   COURTLISTENER_TOOL_NAMES,
   type CourtlistenerToolEvent,
 } from "./courtlistenerTools";
+import { isPolishLawTool, runPolishLawTool } from "./polishLawTools";
 import {
   executeMcpToolCall,
   type McpToolCallResult,
@@ -1294,6 +1295,14 @@ export async function runToolCalls(
           content: "Unable to read the requested table cells. They may no longer be accessible. Try another selection or explain that the cells could not be read.",
         });
       }
+    } else if (isPolishLawTool(tc.function.name)) {
+      // Offered only when the deployment turns the sources on; streaming.ts
+      // drops a call the model names from memory otherwise.
+      toolResults.push({
+        role: "tool",
+        tool_call_id: tc.id,
+        content: await runPolishLawTool(tc.function.name, args, options.signal),
+      });
     } else if (tc.function.name === COURTLISTENER_TOOL_NAMES.searchCaseLaw) {
       const query = typeof args.query === "string" ? args.query : "";
       write(

@@ -98,8 +98,8 @@ What this covers:
   across streamed chunks is held back until it is complete.
 - Tool calls run with the real values, so finding a document by a PESEL or
   editing a clause that contains a NIP still works. The exceptions are web
-  search, page reading and CourtListener: those send their input to a public
-  service, so they receive the tokens.
+  search, page reading, CourtListener and the Polish legal sources: those
+  send their input to a public service, so they receive the tokens.
 - The same identifier always gets the same token within a request, and tokens
   are numbered in order of appearance, so a provider's prompt cache keeps
   working. The mapping is held in memory for one request and never stored.
@@ -127,9 +127,9 @@ When an organization turns on **Keep work on local models**:
 - every model request of work in its workspace must use Ollama on the
   deployment's own network, or a model declared with `location: "local"` in
   `MIKE_MODEL_CONFIG_JSON` (see [configured models](configured-models.md));
-- no web search, page reading, CourtListener research, MCP connector or
-  Google Workspace tool is offered there, and a case-law call the model names
-  anyway is not run;
+- no web search, page reading, CourtListener research, Polish legal source,
+  MCP connector or Google Workspace tool is offered there, and a case-law
+  call the model names anyway is not run;
 - title, subagent and memory-curation models fall back to the chat model when
   the organization's choice is a cloud model.
 

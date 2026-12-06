@@ -30,7 +30,8 @@ export function pseudonymizesFor(model: string, apiKeys?: UserApiKeys | null): b
 
 /**
  * Tools that send their input to a public service outside the deployment
- * (a web search engine, a page fetch, the CourtListener API). They get the
+ * (a web search engine, a page fetch, the CourtListener API, the Sejm's ELI
+ * database and SAOS). They get the
  * tokens as the model wrote them, never the real identifiers. Every other
  * tool runs inside Mike, or in a connector the organization installed, and
  * gets the real values it needs to find a document or edit a clause.
@@ -39,7 +40,8 @@ function sendsInputOutside(toolName: string): boolean {
   return (
     toolName === "web_search" ||
     toolName === "read_webpage" ||
-    toolName.startsWith("courtlistener_")
+    toolName.startsWith("courtlistener_") ||
+    toolName.startsWith("pl_law_")
   );
 }
 
