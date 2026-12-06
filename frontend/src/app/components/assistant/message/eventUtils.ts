@@ -70,6 +70,11 @@ export function toolCallLabel(name: string): string {
     if (name === "courtlistener_read_case") return "Reading case...";
     if (name === "courtlistener_verify_citations")
         return "Verifying citations...";
+    if (name === "pl_law_search_acts") return "Searching Polish legislation...";
+    if (name === "pl_law_act_status") return "Checking the act's legal status...";
+    if (name === "pl_law_read_act") return "Reading the act...";
+    if (name === "pl_law_search_judgments") return "Searching Polish case law...";
+    if (name === "pl_law_read_judgment") return "Reading the judgment...";
     if (name === "web_search") return "Searching the web...";
     if (name === "read_webpage") return "Reading web page...";
     if (name === "delegate") return "Starting a subagent...";
