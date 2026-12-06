@@ -75,6 +75,9 @@ export function toolCallLabel(name: string): string {
     if (name === "pl_law_read_act") return "Reading the act...";
     if (name === "pl_law_search_judgments") return "Searching Polish case law...";
     if (name === "pl_law_read_judgment") return "Reading the judgment...";
+    if (name === "pl_registry_krs") return "Checking the KRS register...";
+    if (name === "pl_registry_vat_whitelist")
+        return "Checking the VAT white list...";
     if (name === "web_search") return "Searching the web...";
     if (name === "read_webpage") return "Reading web page...";
     if (name === "delegate") return "Starting a subagent...";

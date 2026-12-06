@@ -1118,6 +1118,7 @@ tabularRouter.post("/:reviewId/chat", requireAuth, asyncRoute(async (req, res) =
             nonce,
             includeResearchTools: false,
             includePolishLawTools: false,
+            includePolishRegistryTools: false,
             tabularStore,
             citationSources: "tabular_cells",
             model: selectedChatModel,

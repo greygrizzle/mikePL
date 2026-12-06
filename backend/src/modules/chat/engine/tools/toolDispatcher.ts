@@ -31,6 +31,7 @@ import {
   type CourtlistenerToolEvent,
 } from "./courtlistenerTools";
 import { isPolishLawTool, runPolishLawTool } from "./polishLawTools";
+import { isPolishRegistryTool, runPolishRegistryTool } from "./polishRegistryTools";
 import {
   executeMcpToolCall,
   type McpToolCallResult,
@@ -1302,6 +1303,14 @@ export async function runToolCalls(
         role: "tool",
         tool_call_id: tc.id,
         content: await runPolishLawTool(tc.function.name, args, options.signal),
+      });
+    } else if (isPolishRegistryTool(tc.function.name)) {
+      // Offered only when the deployment turns the registers on; streaming.ts
+      // drops a call the model names from memory otherwise.
+      toolResults.push({
+        role: "tool",
+        tool_call_id: tc.id,
+        content: await runPolishRegistryTool(tc.function.name, args, options.signal),
       });
     } else if (tc.function.name === COURTLISTENER_TOOL_NAMES.searchCaseLaw) {
       const query = typeof args.query === "string" ? args.query : "";

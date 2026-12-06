@@ -114,6 +114,7 @@ variables, and the [Sentry data audit](docs/sentry-data-audit.md).
 - [Microsoft Word add-in](word-addin/README.md)
 - [Data policy: allowed providers, regions and local-only workspaces](docs/data-policy.md)
 - [Polish legal sources: ELI statutes and SAOS judgments](docs/polish-legal-sources.md)
+- [Polish public registers: KRS and the VAT white list](docs/polish-registries.md)
 - [Tamper-evident exports](docs/tamper-evident-exports.md)
 - [Safe local testing](docs/safe-local-testing.md)
 - [Preset contract templates and publisher credits](docs/preset-templates.md)

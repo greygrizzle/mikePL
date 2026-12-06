@@ -35,6 +35,11 @@ export function pseudonymizesFor(model: string, apiKeys?: UserApiKeys | null): b
  * tokens as the model wrote them, never the real identifiers. Every other
  * tool runs inside Mike, or in a connector the organization installed, and
  * gets the real values it needs to find a document or edit a clause.
+ *
+ * The Polish register lookups (pl_registry_*) are deliberately not on this
+ * list: a KRS or NIP lookup is useless with a token, and it sends the number
+ * only to the public register that already holds it. Their answers come back
+ * pseudonymized like every tool result.
  */
 function sendsInputOutside(toolName: string): boolean {
   return (

@@ -13,6 +13,8 @@
   providers, regions and endpoints, web search, and local-only workspaces
 - [Polish legal sources](polish-legal-sources.md) — statutes from the
   Sejm's ELI database and judgments from SAOS for the assistant.
+- [Polish public registers](polish-registries.md) — KRS extracts, including
+  a company's state on a past day, and the VAT white list.
 - [Wdrożenie w polskiej kancelarii](pl/wdrozenie-rodo.md) — RODO and
   professional-secrecy checklist for a Polish law firm (in Polish)
 
