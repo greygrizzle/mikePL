@@ -1,5 +1,6 @@
 import { BACKEND_REPORTING_OWNER } from "../../lib/reportedUpstreamCodes";
 import { modelDestination } from "../../lib/llm/modelPolicy";
+import { pseudonymizesFor } from "../../lib/llm/pseudonymize";
 import { sendInternalError } from "../../lib/httpError";
 import {
   resolveWorkspaceFilter,
@@ -984,6 +985,7 @@ wordChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
         title: chatTitle ?? activeDocumentName ?? null,
         model: selectedModel,
         modelDestination: modelDestination(selectedModel, apiKeys),
+        pseudonymized: pseudonymizesFor(selectedModel, apiKeys),
       },
       // Word edits are applied client-side in the document, not persisted as
       // doc_created/doc_edited artifacts, so there is nothing here for the
@@ -1005,6 +1007,7 @@ wordChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
           title: chatTitle ?? activeDocumentName ?? null,
           model: selectedModel,
           modelDestination: modelDestination(selectedModel, apiKeys),
+          pseudonymized: pseudonymizesFor(selectedModel, apiKeys),
           status: stoppedTurnAuditStatus(run?.stopReason),
         },
         null,

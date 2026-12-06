@@ -477,9 +477,23 @@ describe("an organization's data policy", () => {
         });
     });
 
+    it("marks the keys of a pseudonymizing workspace's work, and keeps its providers", async () => {
+        const { db } = localFirm("pseudonymize");
+        const keys = await getEffectiveApiKeys(USER, ORG, db);
+        expect(keys.pseudonymize).toBe(true);
+        expect(keys.localOnly).toBeUndefined();
+        expect((await getEffectiveApiKeyStatus(USER, ORG, db)).local_only).toBeUndefined();
+    });
+
+    it("treats a policy this backend does not know as the strictest", async () => {
+        const { db } = localFirm("some_future_policy");
+        expect((await getEffectiveApiKeys(USER, ORG, db)).localOnly).toBe(true);
+    });
+
     it("leaves standard workspaces and personal work as they were", async () => {
         const { db } = localFirm("standard");
         expect((await getEffectiveApiKeys(USER, ORG, db)).localOnly).toBeUndefined();
+        expect((await getEffectiveApiKeys(USER, ORG, db)).pseudonymize).toBeUndefined();
         expect((await getEffectiveApiKeys(USER, null, db)).localOnly).toBeUndefined();
         expect((await getEffectiveApiKeyStatus(USER, ORG, db)).local_only).toBeUndefined();
     });

@@ -200,4 +200,42 @@ describe("an organization's data protection", () => {
 
         expect(state.save).toHaveBeenCalledWith({ data_policy: "standard" });
     });
+
+    const pseudonymizeSwitch = () =>
+        screen.getByRole("switch", { name: "Pseudonymize identifiers" });
+
+    it("pseudonymizes identifiers when switched on", async () => {
+        state.role = "admin";
+        const user = userEvent.setup();
+        render(<FeaturesPage />);
+        expect(pseudonymizeSwitch()).toHaveAttribute("aria-checked", "false");
+
+        await user.click(pseudonymizeSwitch());
+
+        expect(state.save).toHaveBeenCalledWith({ data_policy: "pseudonymize" });
+        await waitFor(() =>
+            expect(pseudonymizeSwitch()).toHaveAttribute("aria-checked", "true"),
+        );
+        expect(localSwitch()).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("lets only an owner stop pseudonymizing", () => {
+        state.role = "admin";
+        state.initial = { ...state.initial, data_policy: "pseudonymize" };
+        render(<FeaturesPage />);
+        expect(pseudonymizeSwitch()).toBeDisabled();
+        expect(localSwitch()).toBeEnabled();
+        expect(
+            screen.getByText("Only an organization owner can turn this off."),
+        ).toBeInTheDocument();
+    });
+
+    it("needs no pseudonymization while work stays local", () => {
+        state.initial = { ...state.initial, data_policy: "local_only" };
+        render(<FeaturesPage />);
+        expect(pseudonymizeSwitch()).toBeDisabled();
+        expect(
+            screen.getByText("Not needed while work stays on local models."),
+        ).toBeInTheDocument();
+    });
 });

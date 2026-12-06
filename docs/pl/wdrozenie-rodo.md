@@ -92,11 +92,51 @@ blokuje.
 Pozostałe sprawy prowadź w zwykłej przestrzeni organizacji. Tam obowiązuje
 polityka wdrożenia z etapu 0 (np. Bedrock w UE).
 
+## Etap 2: pseudonimizacja identyfikatorów
+
+Dla spraw prowadzonych na modelach w chmurze możesz ograniczyć to, co trafia do
+dostawcy modelu. Przed wysłaniem zapytania Mike zastępuje identyfikatory
+tokenami, a w odpowiedzi przywraca prawdziwe wartości:
+
+- PESEL → `[PESEL_1]`, NIP → `[NIP_1]`, REGON, KRS, numer rachunku (NRB/IBAN),
+  numer dowodu osobistego, paszportu, księgi wieczystej, adres e-mail i numer
+  telefonu.
+- Numery z cyfrą kontrolną (PESEL, NIP, REGON, rachunek, dowód, KW) są
+  rozpoznawane po sumie kontrolnej, więc zwykła liczba rzadko zostanie wzięta
+  za identyfikator. KRS, paszport, 9-cyfrowy REGON i telefon bez `+48` muszą
+  mieć przed sobą etykietę („KRS”, „paszport”, „REGON”, „tel.”).
+
+Włączenie:
+
+- dla całego wdrożenia: `PSEUDONYMIZE_IDENTIFIERS=true` w `backend/.env`;
+- dla jednej przestrzeni roboczej: **Settings → Features → Data protection →
+  Pseudonymize identifiers**. Wyłączyć może tylko właściciel organizacji.
+
+Narzędzia Mike (wyszukiwanie w dokumentach, edycja umowy) działają na
+prawdziwych wartościach. Wyszukiwarka internetowa i CourtListener dostają
+tokeny, nie identyfikatory. Mapowanie istnieje tylko w pamięci na czas jednego
+zapytania i nie jest nigdzie zapisywane. W dzienniku audytu tura ma pole
+`detail.identifiers_pseudonymized: true`.
+
+Ograniczenia, które trzeba uwzględnić w DPIA:
+
+- Imiona i nazwiska, adresy, daty i okoliczności sprawy nadal trafiają do
+  modelu. To pseudonimizacja w rozumieniu art. 4 pkt 5 RODO, nie
+  anonimizacja: dane pozostają danymi osobowymi.
+- Pseudonimizacja wspiera minimalizację danych (art. 5 ust. 1 lit. c, art. 25
+  RODO), ale nie zastępuje umowy powierzenia, polityki regionów z etapu 0 ani
+  przestrzeni „tylko modele lokalne” dla spraw objętych ścisłą tajemnicą.
+
+Istniejące wdrożenie musi wykonać migrację
+`backend/migrations/20261206_02_org_data_policy_pseudonymize.sql`.
+
 ## Rozliczalność
 
 - Każda tura czatu ma w dzienniku audytu (`chat.message`) pole
   `detail.model_destination`, np. `bedrock:eu-central-1` lub `ollama:local`.
-  Pokazuje ono, gdzie przetworzono materiał.
+  Pokazuje ono, gdzie przetworzono materiał. Pole
+  `detail.identifiers_pseudonymized` mówi, czy identyfikatory zastąpiono
+  tokenami.
 - Eksport projektu z hashami SHA-256 i opcjonalnym podpisem manifestu
   ([tamper-evident exports](../tamper-evident-exports.md)) dokumentuje
   integralność akt.

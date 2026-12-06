@@ -9,6 +9,11 @@ import type {
 import { REASONING_LEVELS } from "./types";
 import { isDesktopBackend } from "../desktop";
 import { assertModelAllowed } from "./modelPolicy";
+import {
+  completePseudonymized,
+  pseudonymizesFor,
+  streamPseudonymized,
+} from "./pseudonymize";
 
 export { ollamaAuthHeaders } from "./providerConfig";
 export { bedrockModelSupportsCachePoint } from "./models";
@@ -47,6 +52,16 @@ export async function streamWithProvider(
   // Before anything is built or sent: the data policy is the model layer's
   // own rule, so no caller can skip it (see modelPolicy.ts).
   assertModelAllowed(params.model, params.apiKeys);
+  // Outside the retries below, so every attempt sends the same tokens.
+  if (pseudonymizesFor(params.model, params.apiKeys)) {
+    return streamPseudonymized(params, streamAllowed);
+  }
+  return streamAllowed(params);
+}
+
+async function streamAllowed(
+  params: StreamChatParams,
+): Promise<StreamChatResult> {
   const normalizedParams = {
     ...params,
     reasoning: normalizeReasoningLevelForModel(
@@ -174,5 +189,9 @@ export async function completeWithProvider(
   params: CompleteProviderParams,
 ): Promise<string> {
   assertModelAllowed(params.model, params.apiKeys);
-  return (await modelLayer()).complete(params);
+  const complete = async (request: CompleteProviderParams) =>
+    (await modelLayer()).complete(request);
+  return pseudonymizesFor(params.model, params.apiKeys)
+    ? completePseudonymized(params, complete)
+    : complete(params);
 }

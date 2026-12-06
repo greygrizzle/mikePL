@@ -19,6 +19,7 @@ describe("dataPolicy", () => {
             modelRegions: null,
             endpointHosts: null,
             webSearchDisabled: false,
+            pseudonymizeIdentifiers: false,
         });
         expect(restrictsModelProviders(policy)).toBe(false);
         expect(isModelProviderAllowed("claude", policy)).toBe(true);

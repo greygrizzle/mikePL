@@ -444,11 +444,13 @@ create table if not exists public.organizations (
       and octet_length(web_search::text) <= 1000
     ),
   -- Where the workspace's work may be processed: 'standard' on the models
-  -- the deployment allows; 'local_only' on local models alone, with no web
-  -- search or connectors (docs/data-policy.md). Only owners relax it.
+  -- the deployment allows; 'pseudonymize' on the same models with
+  -- identifiers replaced by tokens before they reach a cloud model;
+  -- 'local_only' on local models alone, with no web search or connectors
+  -- (docs/data-policy.md). Only owners relax it.
   data_policy text not null default 'standard'
     constraint organizations_data_policy_check
-    check (data_policy in ('standard', 'local_only')),
+    check (data_policy in ('standard', 'pseudonymize', 'local_only')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint organizations_personal_owner_check
@@ -12644,5 +12646,6 @@ insert into public.schema_migrations (filename) values
   ('20261123_01_org_workspace_preferences.sql'),
   ('20261124_01_word_chat_workspaces.sql'),
   ('20261201_40_member_removal_auth_probe.sql'),
-  ('20261206_01_org_data_policy.sql')
+  ('20261206_01_org_data_policy.sql'),
+  ('20261206_02_org_data_policy_pseudonymize.sql')
 on conflict (filename) do nothing;

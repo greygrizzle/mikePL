@@ -123,6 +123,11 @@ export type ChatTurnAuditBase = {
    * shows where each conversation's material went.
    */
   modelDestination?: string | null;
+  /**
+   * The turn's identifiers were replaced with tokens before they reached the
+   * model (llm/pseudonymize.pseudonymizesFor).
+   */
+  pseudonymized?: boolean;
   status?: AuditStatus;
   flags?: Record<string, unknown>;
   /**
@@ -149,6 +154,7 @@ export function chatTurnAuditEvents(
   const detail = {
     ...(base.flags ?? {}),
     ...(base.modelDestination ? { model_destination: base.modelDestination } : {}),
+    ...(base.pseudonymized ? { identifiers_pseudonymized: true } : {}),
   };
   const rows: AuditEventInput[] = [
     {

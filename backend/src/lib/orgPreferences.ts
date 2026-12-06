@@ -38,18 +38,26 @@ export type OrgPreferences = {
     web_search: WebSearchSettings;
     /**
      * Where the workspace's work may be processed: "standard" on the models
-     * the deployment allows, "local_only" on local models alone, with no web
-     * search or connectors (docs/data-policy.md). The credential store reads
-     * it for every piece of work (orgKeepsWorkLocal).
+     * the deployment allows; "pseudonymize" on the same models, with PESEL,
+     * NIP, account numbers and other identifiers replaced by tokens before
+     * they reach a cloud model; "local_only" on local models alone, with no
+     * web search or connectors (docs/data-policy.md). The credential store
+     * reads it for every piece of work (readOrgDataPolicy).
      */
     data_policy: OrgDataPolicy;
 };
 
-export const ORG_DATA_POLICIES = ["standard", "local_only"] as const;
+/** From the least to the most protective. */
+export const ORG_DATA_POLICIES = ["standard", "pseudonymize", "local_only"] as const;
 export type OrgDataPolicy = (typeof ORG_DATA_POLICIES)[number];
 
 export function isOrgDataPolicy(value: unknown): value is OrgDataPolicy {
     return (ORG_DATA_POLICIES as readonly unknown[]).includes(value);
+}
+
+/** Whether moving from `previous` to `next` takes a protection away. */
+export function relaxesOrgDataPolicy(previous: OrgDataPolicy, next: OrgDataPolicy): boolean {
+    return ORG_DATA_POLICIES.indexOf(next) < ORG_DATA_POLICIES.indexOf(previous);
 }
 
 export const ORG_PREFERENCE_MODEL_FIELDS = [

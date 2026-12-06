@@ -93,6 +93,14 @@ function isLocalModel(model: string, provider: Provider): boolean {
     return false;
 }
 
+/**
+ * Whether `model` runs on the deployment's own machines: a local Ollama model
+ * or a configured model declared local. Nothing sent to it leaves the firm.
+ */
+export function runsOnLocalModel(model: string): boolean {
+    return isLocalModel(model, providerForModel(model));
+}
+
 /** The endpoint host an endpoint-scoped request would go to, or null when unknown. */
 function endpointHost(model: string, provider: Provider, apiKeys?: UserApiKeys): string | null {
     if (provider === "azure") {
