@@ -1,6 +1,7 @@
 import { listOrgPrivateContent, setOrgPrivateContentPermission, openOrgPrivateContent, closeOrgPrivateContent } from "./mikeApi";
 import { setUserProfilePhoto, listDeletedOrganizations, restoreOrganization } from "./mikeApi";
 import { listOrgDepartures, reassignOrgDepartureArchives, deleteOrgDepartureArchives } from "./mikeApi";
+import { getSharePointStatus, startSharePointOAuth, cancelSharePointOAuth, disconnectSharePoint, updateSharePointSettings, setSharePointToolEnabled } from "./mikeApi";
 import { getGoogleWorkspaceStatus, startGoogleWorkspaceOAuth, cancelGoogleWorkspaceOAuth, disconnectGoogleWorkspace, updateGoogleWorkspaceSettings, setGoogleWorkspaceToolEnabled, updateGoogleDriveSettings, setGoogleDriveToolEnabled, createGoogleDrivePickerSession } from "./mikeApi";
 import { getCourtListenerConnector, setCourtListenerConnectorEnabled, saveCourtListenerConnectorToken, deleteCourtListenerConnectorToken } from "./mikeApi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -2865,6 +2866,13 @@ describe("thin endpoint wrappers", () => {
         { name: "disconnectGoogleWorkspace (workspace)", call: () => disconnectGoogleWorkspace("gmail", "org-1"), url: "/user/integrations/gmail?workspace=org-1", method: "DELETE" },
         { name: "updateGoogleWorkspaceSettings (workspace)", call: () => updateGoogleWorkspaceSettings("gmail", { enabled: false }, "org-1"), url: "/user/integrations/gmail?workspace=org-1", method: "PATCH", body: { enabled: false } },
         { name: "setGoogleWorkspaceToolEnabled (workspace)", call: () => setGoogleWorkspaceToolEnabled("gmail", "gmail_send", true, "org-1"), url: "/user/integrations/gmail/tools/gmail_send?workspace=org-1", method: "PATCH", body: { enabled: true } },
+        // SharePoint (Microsoft Graph): read-only, so only an on/off setting.
+        { name: "getSharePointStatus", call: () => getSharePointStatus(), url: "/user/integrations/sharepoint" },
+        { name: "startSharePointOAuth (workspace)", call: () => startSharePointOAuth("org-1"), url: "/user/integrations/sharepoint/oauth/start?workspace=org-1", method: "POST" },
+        { name: "cancelSharePointOAuth (workspace)", call: () => cancelSharePointOAuth("state", "org-1"), url: "/user/integrations/sharepoint/oauth/cancel?workspace=org-1", method: "POST", body: { state: "state" } },
+        { name: "disconnectSharePoint", call: () => disconnectSharePoint(), url: "/user/integrations/sharepoint", method: "DELETE" },
+        { name: "updateSharePointSettings (workspace)", call: () => updateSharePointSettings({ enabled: false }, "personal"), url: "/user/integrations/sharepoint?workspace=personal", method: "PATCH", body: { enabled: false } },
+        { name: "setSharePointToolEnabled", call: () => setSharePointToolEnabled("sharepoint_read_file", false), url: "/user/integrations/sharepoint/tools/sharepoint_read_file", method: "PATCH", body: { enabled: false } },
         // CourtListener: a per-workspace switch and own token.
         { name: "getCourtListenerConnector", call: () => getCourtListenerConnector(), url: "/user/integrations/courtlistener" },
         { name: "getCourtListenerConnector (workspace)", call: () => getCourtListenerConnector("org-1"), url: "/user/integrations/courtlistener?workspace=org-1" },
