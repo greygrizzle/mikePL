@@ -106,6 +106,8 @@ describe("streamWithProvider with pseudonymization", () => {
       toolResult = result.content;
       const search = { id: "t2", name: "web_search", input: { query: "[PESEL_1]" } };
       await request.runTools!([search]);
+      const judgments = { id: "t3", name: "pl_law_search_judgments", input: { query: "[PESEL_1]" } };
+      await request.runTools!([judgments]);
       return { fullText: "" };
     });
 
@@ -115,9 +117,12 @@ describe("streamWithProvider with pseudonymization", () => {
     expect(runTools.mock.calls[0][0]).toEqual([
       { id: "t1", name: "find_in_document", input: { query: PESEL } },
     ]);
-    // A public search service never gets the real identifier.
+    // Public services (web search, the Polish legal sources) never get the real identifier.
     expect(runTools.mock.calls[1][0]).toEqual([
       { id: "t2", name: "web_search", input: { query: "[PESEL_1]" } },
+    ]);
+    expect(runTools.mock.calls[2][0]).toEqual([
+      { id: "t3", name: "pl_law_search_judgments", input: { query: "[PESEL_1]" } },
     ]);
     expect(toolResult).toBe("Found: NIP [NIP_1], PESEL [PESEL_1]");
   });

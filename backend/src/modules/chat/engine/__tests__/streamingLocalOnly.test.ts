@@ -112,10 +112,59 @@ describe("runLLMStream in a workspace that keeps its work local", () => {
     ]);
   });
 
+  it("offers no Polish legal sources either", async () => {
+    vi.stubEnv("POLISH_LEGAL_SOURCES", "true");
+    try {
+      await runLLMStream({ ...baseParams(), apiKeys: { localOnly: true } });
+      expect(toolNames().some((name) => name.startsWith("pl_law_"))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("still offers them in a standard workspace", async () => {
     await runLLMStream({ ...baseParams(), model: "gemini-3.8-flash", webSearch: "brave", apiKeys: { brave: "k" } });
     expect(toolNames()).toContain("web_search");
     expect(buildUserMcpTools).toHaveBeenCalled();
     expect(buildSharePointTools).toHaveBeenCalled();
+  });
+});
+
+describe("runLLMStream with the Polish legal sources", () => {
+  const params = () => ({ ...baseParams(), model: "gemini-3.8-flash", apiKeys: {} });
+
+  it("offers them, with their instructions, when the deployment turns them on", async () => {
+    vi.stubEnv("POLISH_LEGAL_SOURCES", "true");
+    try {
+      await runLLMStream(params());
+      expect(toolNames()).toEqual(expect.arrayContaining(["pl_law_search_acts", "pl_law_read_judgment"]));
+      expect(streamChatWithTools.mock.calls[0]![0].systemPrompt).toContain("POLISH LAW RESEARCH");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("neither offers nor runs them otherwise", async () => {
+    streamChatWithTools.mockImplementationOnce(async (call) => {
+      await call.runTools?.([
+        { id: "p1", name: "pl_law_search_acts", input: { title: "kodeks" } },
+        { id: "d1", name: "read_document", input: { doc_id: "doc-0" } },
+      ]);
+      return { fullText: "" };
+    });
+    await runLLMStream(params());
+    expect(toolNames().some((name) => name.startsWith("pl_law_"))).toBe(false);
+    expect(streamChatWithTools.mock.calls[0]![0].systemPrompt).not.toContain("POLISH LAW RESEARCH");
+    expect(runToolCalls.mock.calls[0]![0].map((c) => c.function.name)).toEqual(["read_document"]);
+  });
+
+  it("leaves them out of surfaces that ask for none", async () => {
+    vi.stubEnv("POLISH_LEGAL_SOURCES", "true");
+    try {
+      await runLLMStream({ ...params(), includePolishLawTools: false });
+      expect(toolNames().some((name) => name.startsWith("pl_law_"))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

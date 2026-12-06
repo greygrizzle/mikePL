@@ -35,6 +35,12 @@ import {
   SHAREPOINT_TOOL_PREFIX,
 } from "../../../lib/integrations/sharepoint";
 import { COURTLISTENER_TOOLS } from "./tools/courtlistenerTools";
+import {
+  isPolishLawTool,
+  POLISH_LAW_SYSTEM_PROMPT,
+  POLISH_LAW_TOOLS,
+} from "./tools/polishLawTools";
+import { polishLegalSourcesEnabled } from "../../../lib/polishLaw";
 import { createProviderWebSearchTracker } from "./tools/providerWebSearch";
 import {
   MIKE_WEB_SEARCH_SYSTEM_PROMPT,
@@ -356,6 +362,11 @@ export async function runLLMStream(params: {
   onActivity?: () => void;
   extraTools?: unknown[];
   includeResearchTools?: boolean;
+  /**
+   * Offer the Polish statute and judgment tools (pl_law_*) when the
+   * deployment turns them on with POLISH_LEGAL_SOURCES. Default true.
+   */
+  includePolishLawTools?: boolean;
   /** How this turn may search the web; null or omitted means it may not. */
   webSearch?: WebSearchPlan | null;
   /** Expose ask_inputs only to clients that can render and answer it. */
@@ -458,6 +469,7 @@ export async function runLLMStream(params: {
     write: unsafeWrite,
     extraTools,
     includeResearchTools: requestedResearchTools = true,
+    includePolishLawTools: requestedPolishLawTools = true,
     webSearch: requestedWebSearch = null,
     includeAskInputs = true,
     connectorApprovals = false,
@@ -492,7 +504,14 @@ export async function runLLMStream(params: {
   const keepsWorkLocal = apiKeys?.localOnly === true;
   const includeResearchTools = requestedResearchTools && !keepsWorkLocal;
   const webSearch = keepsWorkLocal ? null : requestedWebSearch;
-  const researchTools = includeResearchTools ? COURTLISTENER_TOOLS : [];
+  // Polish statutes and judgments come from public services in Poland; a
+  // search still sends its words there, so not from a local-only workspace.
+  const includePolishLawTools =
+    requestedPolishLawTools && !keepsWorkLocal && polishLegalSourcesEnabled();
+  const researchTools = [
+    ...(includeResearchTools ? COURTLISTENER_TOOLS : []),
+    ...(includePolishLawTools ? POLISH_LAW_TOOLS : []),
+  ];
   // The person's own connections for the workspace this conversation is in.
   const connectorTools = keepsWorkLocal
     ? []
@@ -584,6 +603,7 @@ export async function runLLMStream(params: {
             : MIKE_WEB_SEARCH_SYSTEM_PROMPT,
         ]
       : []),
+    ...(includePolishLawTools ? [POLISH_LAW_SYSTEM_PROMPT] : []),
     ...(subagentRuns ? [delegateSystemPrompt(subagentDefaults)] : []),
   ].join("\n\n");
   const chatMessages: LlmMessage[] = rawMsgs
@@ -796,6 +816,7 @@ export async function runLLMStream(params: {
         nonce,
         webSearch,
         includeResearchTools,
+        includePolishLawTools,
         citationSources,
         onActivity: params.onActivity,
         write: () => {},
@@ -1088,7 +1109,8 @@ export async function runLLMStream(params: {
             (!isSubagent || !SUBAGENT_EXCLUDED_TOOL_NAMES.has(c.name)) &&
             // Named from memory, a case-law or connector call would still
             // reach the service; a local-only workspace sends it nowhere.
-            (!keepsWorkLocal || !reachesOutside(c.name)),
+            (!keepsWorkLocal || !reachesOutside(c.name)) &&
+            (includePolishLawTools || !isPolishLawTool(c.name)),
         );
         const webCalls = permittedCalls.filter((c) => webToolNames.has(c.name));
         const delegateCalls = permittedCalls.filter(

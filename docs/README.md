@@ -11,6 +11,8 @@
   documents, and secret handling
 - [Data policy](data-policy.md) — where model requests may go: allowed
   providers, regions and endpoints, web search, and local-only workspaces
+- [Polish legal sources](polish-legal-sources.md) — statutes from the
+  Sejm's ELI database and judgments from SAOS for the assistant.
 - [Wdrożenie w polskiej kancelarii](pl/wdrozenie-rodo.md) — RODO and
   professional-secrecy checklist for a Polish law firm (in Polish)
 
