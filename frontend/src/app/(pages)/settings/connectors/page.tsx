@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import Image from "next/image";
-import { FolderPlus, Plus, Scale } from "lucide-react";
+import { FolderPlus, FolderTree, Plus, Scale } from "lucide-react";
 import { ConnectorSetupGuideLink } from "@/app/components/settings/ConnectorSetupGuideLink";
 import { NewCustomMcpModal } from "@/app/components/settings/NewCustomMcpModal";
 import {
@@ -324,7 +324,12 @@ function ConnectorBrandIcon({ name }: { name: string }) {
   );
 }
 
+/** Setup steps for SharePoint (Entra ID app registration) live in this fork. */
+const SHAREPOINT_SETUP_GUIDE_URL =
+  "https://github.com/greygrizzle/mikePL/blob/main/docs/sharepoint.md";
+
 function googleSetupGuideUrl(provider: GoogleConnectorProvider) {
+  if (provider === "sharepoint") return SHAREPOINT_SETUP_GUIDE_URL;
   return `https://github.com/open-legal-products/mike/blob/main/docs/google-workspace.md#${
     provider === "google-drive" ? "google-drive" : "gmail-and-google-calendar"
   }`;
@@ -335,6 +340,13 @@ function GoogleConnectorIcon({
 }: {
   provider: GoogleConnectorProvider;
 }) {
+  if (provider === "sharepoint")
+    return (
+      <FolderTree
+        className="h-5 w-5 text-gray-700 dark:text-gray-200"
+        aria-hidden="true"
+      />
+    );
   return (
     <Image
       src={`/icons/integrations/${provider}.png`}
@@ -483,7 +495,8 @@ function WorkspaceConnectors({
     "Google Calendar",
     workspace,
   );
-  const googleConnectors = [googleDrive, gmail, googleCalendar];
+  const sharePoint = useGoogleConnector("sharepoint", "SharePoint", workspace);
+  const googleConnectors = [googleDrive, gmail, googleCalendar, sharePoint];
   const courtListener = useCourtListenerConnector(workspace);
   const [courtListenerOpen, setCourtListenerOpen] = useState(false);
   const drivePicker = useGoogleDrivePicker(workspace);
@@ -682,7 +695,11 @@ function WorkspaceConnectors({
       setAddErrorGuideUrl(googleSetupGuideUrl(provider));
       setAddError(
         `An administrator needs to apply the ${
-          provider === "google-drive" ? "Google Drive" : "Gmail and Calendar"
+          provider === "google-drive"
+            ? "Google Drive"
+            : provider === "sharepoint"
+              ? "SharePoint"
+              : "Gmail and Calendar"
         } database migration and restart the server before you can add ${connector.name}.`,
       );
       return;
@@ -1670,11 +1687,15 @@ function WorkspaceConnectors({
             selectedGoogle.setToolEnabled(toolName, enabled),
           )
         }
-        onReadOnly={(readOnly) =>
-          selectedGoogle &&
-          void runNativeUpdate(`read-only:${selectedGoogle.provider}`, () =>
-            selectedGoogle.updateSettings({ readOnly }),
-          )
+        onReadOnly={
+          // SharePoint has no write tools, so it has no read-only setting.
+          selectedGoogle?.provider === "sharepoint"
+            ? undefined
+            : (readOnly) =>
+                selectedGoogle &&
+                void runNativeUpdate(`read-only:${selectedGoogle.provider}`, () =>
+                  selectedGoogle.updateSettings({ readOnly }),
+                )
         }
         onRequireWriteApproval={(requireWriteApproval) =>
           selectedGoogle &&

@@ -1599,6 +1599,85 @@ export async function createGoogleDrivePickerSession(
 }
 
 // ---------------------------------------------------------------------------
+// Native SharePoint/OneDrive integration (Microsoft Graph, read-only)
+// ---------------------------------------------------------------------------
+
+export type MicrosoftConnectorStatus =
+    import("@mike/contracts").MicrosoftConnectorStatus;
+
+const SHAREPOINT_PATH = "/user/integrations/sharepoint";
+
+export async function getSharePointStatus(
+    workspace?: string,
+): Promise<MicrosoftConnectorStatus> {
+    return apiRequest<MicrosoftConnectorStatus>(
+        "microsoft.sharepoint", connectorPath(SHAREPOINT_PATH, workspace),
+    );
+}
+
+export async function startSharePointOAuth(workspace?: string): Promise<{
+    authorizationUrl: string;
+}> {
+    return apiRequest<{ authorizationUrl: string }>(
+        "microsoft.sharepoint", connectorPath(`${SHAREPOINT_PATH}/oauth/start`, workspace),
+        { method: "POST" },
+    );
+}
+
+export async function cancelSharePointOAuth(
+    state: string,
+    workspace?: string,
+): Promise<void> {
+    await apiRequest(
+        "microsoft.sharepoint", connectorPath(`${SHAREPOINT_PATH}/oauth/cancel`, workspace),
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state }),
+        },
+    );
+}
+
+export async function disconnectSharePoint(workspace?: string): Promise<void> {
+    return apiRequest<void>(
+        "microsoft.sharepoint", connectorPath(SHAREPOINT_PATH, workspace),
+        { method: "DELETE" },
+    );
+}
+
+export async function updateSharePointSettings(
+    settings: { enabled?: boolean },
+    workspace?: string,
+): Promise<MicrosoftConnectorStatus> {
+    return apiRequest<MicrosoftConnectorStatus>(
+        "microsoft.sharepoint", connectorPath(SHAREPOINT_PATH, workspace),
+        {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: settings.enabled }),
+        },
+    );
+}
+
+export async function setSharePointToolEnabled(
+    toolName: string,
+    enabled: boolean,
+    workspace?: string,
+): Promise<MicrosoftConnectorStatus> {
+    return apiRequest<MicrosoftConnectorStatus>(
+        "microsoft.sharepoint", connectorPath(
+            `${SHAREPOINT_PATH}/tools/${encodeURIComponent(toolName)}`,
+            workspace,
+        ),
+        {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled }),
+        },
+    );
+}
+
+// ---------------------------------------------------------------------------
 // CourtListener connector: an on/off switch and an optional own token, both
 // per workspace.
 // ---------------------------------------------------------------------------

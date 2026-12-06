@@ -46,6 +46,8 @@ const PUBLIC_TABLES = [
   "user_google_drive_tokens",
   "user_google_workspace_tokens",
   "google_workspace_oauth_states",
+  "user_microsoft_tokens",
+  "microsoft_oauth_states",
   "google_workspace_actions",
   "user_mcp_connector_tools",
   "user_mcp_connectors",
