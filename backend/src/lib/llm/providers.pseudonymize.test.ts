@@ -13,7 +13,7 @@ vi.mock("./aiSdk", async (importOriginal) => ({
 
 import { completeWithProvider, streamWithProvider } from "./providers";
 import { pseudonymizesFor } from "./pseudonymize";
-import type { StreamChatParams } from "./types";
+import type { NormalizedToolCall, StreamChatParams } from "./types";
 
 // Synthetic identifiers: a textbook PESEL and a NIP with a valid check digit.
 const PESEL = "44051401359";
@@ -94,7 +94,7 @@ describe("streamWithProvider with pseudonymization", () => {
   });
 
   it("runs tools with real values and returns their results as tokens", async () => {
-    const runTools = vi.fn(async () => [
+    const runTools = vi.fn(async (_calls: NormalizedToolCall[]) => [
       { tool_use_id: "t1", content: `Found: NIP ${NIP}, PESEL ${PESEL}` },
     ]);
     const started = vi.fn();
