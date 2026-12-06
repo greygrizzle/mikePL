@@ -182,6 +182,22 @@
         ]
     },
     {
+        "ghsa": "GHSA-9239-v992-p74f",
+        "reason": "node-tar 7.5.24 archive-parsing and extraction advisories (symlink and linkpath containment, PAX header handling, memory and CPU exhaustion), fixed only in tar 8. Present in word-addin only through the devDependency office-addin-debugging -> office-addin-dev-settings -> @microsoft/m365agentstoolkit-cli -> @microsoft/teamsfx-core, whose newest release declares tar ^7.4.3 (`npm ls tar --omit=dev` is empty). That CLI sideloads the add-in into Microsoft 365 on a developer's machine, and teamsfx-core uses tar only in its Node.js installer, which unpacks Node.js release archives downloaded from nodejs.org and its mirrors; the production add-in image contains only the static bundle and server.mjs. tar 8's extract() returns a Promise rather than a stream, so overriding it would break teamsfx-core's installer. This exception does not waive the advisories for any production dependency or other consumer. REMOVE WHEN: office-addin-debugging's declared range resolves tar >=8.0.2.",
+        "scopes": [
+            {
+                "workspace": "word-addin",
+                "package": "tar",
+                "version": "7.5.24",
+                "path": "node_modules/tar",
+                "dev": true,
+                "dependents": [
+                    "node_modules/@microsoft/teamsfx-core"
+                ]
+            }
+        ]
+    },
+    {
         "ghsa": "GHSA-98v3-7xjr-fg83",
         "reason": "node-tar 7.5.24 archive-parsing and extraction advisories (symlink and linkpath containment, PAX header handling, memory and CPU exhaustion), fixed only in tar 8. Present in word-addin only through the devDependency office-addin-debugging -> office-addin-dev-settings -> @microsoft/m365agentstoolkit-cli -> @microsoft/teamsfx-core, whose newest release declares tar ^7.4.3 (`npm ls tar --omit=dev` is empty). That CLI sideloads the add-in into Microsoft 365 on a developer's machine, and teamsfx-core uses tar only in its Node.js installer, which unpacks Node.js release archives downloaded from nodejs.org and its mirrors; the production add-in image contains only the static bundle and server.mjs. tar 8's extract() returns a Promise rather than a stream, so overriding it would break teamsfx-core's installer. This exception does not waive the advisories for any production dependency or other consumer. REMOVE WHEN: office-addin-debugging's declared range resolves tar >=8.0.2.",
         "scopes": [
