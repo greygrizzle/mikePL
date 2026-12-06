@@ -388,4 +388,25 @@ describe("an organization's data policy", () => {
             preferences: { data_policy: "standard" },
         });
     });
+    it("ranks pseudonymization between standard and local-only", async () => {
+        mocks.role = "admin";
+        const fromStandard = fakeDb({ data_policy: "standard" });
+        await expect(update(fromStandard.db, { data_policy: "pseudonymize" })).resolves.toMatchObject({
+            ok: true,
+            preferences: { data_policy: "pseudonymize" },
+        });
+        const fromPseudonymize = fakeDb({ data_policy: "pseudonymize" });
+        await expect(update(fromPseudonymize.db, { data_policy: "standard" })).resolves.toEqual({
+            ok: false,
+            kind: "owner_required",
+        });
+        await expect(update(fromPseudonymize.db, { data_policy: "local_only" })).resolves.toMatchObject({
+            ok: true,
+        });
+        const fromLocal = fakeDb({ data_policy: "local_only" });
+        await expect(update(fromLocal.db, { data_policy: "pseudonymize" })).resolves.toEqual({
+            ok: false,
+            kind: "owner_required",
+        });
+    });
 });

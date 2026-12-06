@@ -13,6 +13,7 @@ import {
     ORG_PREFERENCE_COLUMNS,
     ORG_PREFERENCE_MODEL_FIELDS,
     isOrgDataPolicy,
+    relaxesOrgDataPolicy,
     isOrgPreferencesNotMigrated,
     loadOrgPreferences,
     orgPreferencesFromRow,
@@ -111,7 +112,10 @@ export function parseOrgPreferencesUpdate(
 
     if (raw.data_policy !== undefined) {
         if (!isOrgDataPolicy(raw.data_policy))
-            return { ok: false, detail: "data_policy must be standard or local_only" };
+            return {
+                ok: false,
+                detail: "data_policy must be standard, pseudonymize or local_only",
+            };
         columns.data_policy = raw.data_policy;
     }
 
@@ -208,12 +212,13 @@ export async function updateOrgPreferences(
         if (!before) return { ok: false, kind: "not_found" };
 
         previous = orgPreferencesFromRow(before);
-        // Keeping work local is a protection any admin may add; taking it
-        // away lets the organization's work reach cloud models again, which
-        // is for its owners, who answer for the organization, to decide.
+        // A stricter data policy is a protection any admin may add; a
+        // looser one lets more of the organization's material reach cloud
+        // models, which is for its owners, who answer for it, to decide.
+        const nextDataPolicy = parsed.update.columns.data_policy;
         if (
-            parsed.update.columns.data_policy === "standard" &&
-            previous.data_policy !== "standard" &&
+            nextDataPolicy !== undefined &&
+            relaxesOrgDataPolicy(previous.data_policy, nextDataPolicy) &&
             !isOrgOwner(role)
         )
             return { ok: false, kind: "owner_required" };
