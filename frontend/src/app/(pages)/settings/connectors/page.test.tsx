@@ -21,6 +21,9 @@ import {
     updateGoogleDriveSettings,
     updateGoogleWorkspaceSettings,
     updateMcpConnector,
+    getSharePointStatus,
+    setSharePointToolEnabled,
+    startSharePointOAuth,
 } from "@/app/lib/mikeApi";
 import type { GoogleWorkspaceStatus } from "@mike/contracts";
 
@@ -57,6 +60,15 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => {
         })),
         updateGoogleWorkspaceSettings: vi.fn(),
         setGoogleWorkspaceToolEnabled: vi.fn(),
+        getSharePointStatus: vi.fn(async () => ({
+            configured: true, available: true, schemaReady: true, connected: false,
+            scope: null, enabled: true, tools: [], redirectUri: null,
+        })),
+        startSharePointOAuth: vi.fn(),
+        cancelSharePointOAuth: vi.fn(async () => undefined),
+        disconnectSharePoint: vi.fn(),
+        updateSharePointSettings: vi.fn(),
+        setSharePointToolEnabled: vi.fn(),
     };
 });
 
@@ -1838,5 +1850,67 @@ describe("ConnectorsPage workspaces", () => {
         expect(courtListener.workspaces.at(-1)).toBe("org-2");
         expect(installed().queryByRole("button", { name: "Manage Slack" })).toBeNull();
         expect(screen.getByText("No connectors yet.")).toBeTruthy();
+    });
+});
+
+describe("ConnectorsPage SharePoint", () => {
+    const sharePointTools = [
+        { name: "sharepoint_search", title: "Search files", description: "Search SharePoint.", write: false, enabled: true },
+        { name: "sharepoint_read_file", title: "Read file", description: "Read a file.", write: false, enabled: true },
+    ];
+    const notConnected = {
+        configured: true, available: true, schemaReady: true, connected: false,
+        scope: null, enabled: true, tools: sharePointTools, redirectUri: null,
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.mocked(listMcpConnectors).mockResolvedValue([]);
+        vi.mocked(getSharePointStatus).mockResolvedValue(notConnected);
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it("offers SharePoint in Discover and starts the Microsoft sign-in in this workspace", async () => {
+        const popup = { location: { href: "" }, close: vi.fn() };
+        vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
+        const url = `https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize?state=${"b".repeat(32)}`;
+        vi.mocked(startSharePointOAuth).mockResolvedValue({ authorizationUrl: url });
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        const discover = within(screen.getByRole("region", { name: "Discover" }));
+        await act(async () => {
+            fireEvent.click(discover.getByRole("button", { name: "Add SharePoint connector" }));
+            await flushMicrotasks();
+        });
+        expect(startSharePointOAuth).toHaveBeenCalledWith("personal");
+        expect(popup.location.href).toBe(url);
+    });
+
+    it("manages a connected SharePoint without write settings", async () => {
+        const connected = { ...notConnected, connected: true, accountEmail: "anna@kancelaria.example" };
+        vi.mocked(getSharePointStatus).mockResolvedValue(connected);
+        vi.mocked(setSharePointToolEnabled).mockResolvedValue({
+            ...connected,
+            tools: sharePointTools.map((tool) => ({ ...tool, enabled: tool.name !== "sharepoint_read_file" })),
+        });
+        render(<ConnectorsPage />);
+        await act(flushMicrotasks);
+        fireEvent.click(
+            within(screen.getByRole("region", { name: "Installed" })).getByRole("button", { name: "Manage SharePoint" }),
+        );
+        const dialog = within(screen.getByRole("dialog"));
+        expect(dialog.getByText("anna@kancelaria.example")).toBeTruthy();
+        expect(dialog.queryByRole("switch", { name: "Read-only" })).toBeNull();
+        expect(dialog.queryByRole("switch", { name: "Ask for permission for write actions" })).toBeNull();
+        await act(async () => {
+            fireEvent.click(dialog.getByRole("switch", { name: "Read file enabled" }));
+            await flushMicrotasks();
+        });
+        expect(setSharePointToolEnabled).toHaveBeenCalledWith("sharepoint_read_file", false, "personal");
     });
 });

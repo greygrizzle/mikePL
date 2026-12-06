@@ -27,6 +27,11 @@ vi.mock("../../../../lib/llm", async () => ({
 
 const buildUserMcpTools = vi.hoisted(() => vi.fn(async () => []));
 vi.mock("../../../../lib/mcpConnectors", () => ({ buildUserMcpTools }));
+const buildSharePointTools = vi.hoisted(() => vi.fn(async () => []));
+vi.mock("../../../../lib/integrations/sharepoint", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  buildSharePointTools,
+}));
 
 vi.mock("../tools/toolDispatcher", () => ({
   runToolCalls: (calls: { function: { name: string } }[]) =>
@@ -85,12 +90,16 @@ describe("runLLMStream in a workspace that keeps its work local", () => {
     expect(names.some((name) => name.startsWith("courtlistener_"))).toBe(false);
     expect(names).toContain("read_document");
     expect(buildUserMcpTools).not.toHaveBeenCalled();
+    expect(buildSharePointTools).not.toHaveBeenCalled();
   });
 
-  it("does not dispatch a case-law call the model names from memory", async () => {
+  it("does not dispatch a case-law or connector call the model names from memory", async () => {
     streamChatWithTools.mockImplementationOnce(async (params) => {
       await params.runTools?.([
         { id: "c1", name: "courtlistener_search_case_law", input: { query: "x" } },
+        { id: "s1", name: "sharepoint_search", input: { query: "x" } },
+        { id: "g1", name: "google_drive_search", input: { query: "x" } },
+        { id: "m1", name: "mcp_firm_search", input: {} },
         { id: "d1", name: "read_document", input: { doc_id: "doc-0" } },
       ]);
       return { fullText: "" };
@@ -117,6 +126,7 @@ describe("runLLMStream in a workspace that keeps its work local", () => {
     await runLLMStream({ ...baseParams(), model: "gemini-3.8-flash", webSearch: "brave", apiKeys: { brave: "k" } });
     expect(toolNames()).toContain("web_search");
     expect(buildUserMcpTools).toHaveBeenCalled();
+    expect(buildSharePointTools).toHaveBeenCalled();
   });
 });
 

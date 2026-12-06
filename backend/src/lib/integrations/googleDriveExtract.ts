@@ -5,17 +5,41 @@ import { GoogleDriveUserError } from "./googleDriveHttp";
 
 let activeParsers = 0;
 
-/** Parse untrusted binaries off the API event loop, with bounded concurrency,
- * a V8 heap limit and a wall-clock kill. Download and DOCX expansion limits are
- * enforced separately; V8's heap limit is not a total process RSS limit. */
-export async function extractGoogleDriveBinary(
+/** The fixed, user-facing errors of one connector's file reader. */
+export type ConnectorParseErrors = {
+    busy: () => Error;
+    failed: () => Error;
+};
+
+const GOOGLE_DRIVE_PARSE_ERRORS: ConnectorParseErrors = {
+    busy: () =>
+        new GoogleDriveUserError(
+            "Google Drive file readers are busy. Please try again.",
+        ),
+    failed: () =>
+        new GoogleDriveUserError(
+            "This Drive file could not be read within the processing limits. Open it in Google Drive.",
+        ),
+};
+
+export function extractGoogleDriveBinary(
     filename: string,
     mimeType: string,
 ): Promise<string> {
+    return extractConnectorBinary(filename, mimeType, GOOGLE_DRIVE_PARSE_ERRORS);
+}
+
+/** Parse untrusted binaries off the API event loop, with bounded concurrency,
+ * a V8 heap limit and a wall-clock kill. Download and DOCX expansion limits are
+ * enforced separately; V8's heap limit is not a total process RSS limit. The
+ * concurrency limit is shared by every connector that reads files. */
+export async function extractConnectorBinary(
+    filename: string,
+    mimeType: string,
+    errors: ConnectorParseErrors,
+): Promise<string> {
     if (activeParsers >= 2) {
-        throw new GoogleDriveUserError(
-            "Google Drive file readers are busy. Please try again.",
-        );
+        throw errors.busy();
     }
     activeParsers++;
     const limits = googleDriveLimits();
@@ -46,12 +70,7 @@ export async function extractGoogleDriveBinary(
                 clearTimeout(timer);
                 child.kill("SIGKILL");
                 if (text !== undefined) resolve(text);
-                else
-                    reject(
-                        new GoogleDriveUserError(
-                            "This Drive file could not be read within the processing limits. Open it in Google Drive.",
-                        ),
-                    );
+                else reject(errors.failed());
             };
             const timer = setTimeout(() => finish(), limits.parseMs);
             child.once("error", () => finish());

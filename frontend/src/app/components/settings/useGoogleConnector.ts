@@ -18,10 +18,23 @@ import {
   startGoogleWorkspaceOAuth,
   updateGoogleDriveSettings,
   updateGoogleWorkspaceSettings,
+  cancelSharePointOAuth,
+  disconnectSharePoint,
+  getSharePointStatus,
+  setSharePointToolEnabled,
+  startSharePointOAuth,
+  updateSharePointSettings,
 } from "@/app/lib/mikeApi";
 import { reportFault, type Operation } from "@/app/lib/userFacingError";
 
-export type GoogleConnectorProvider = "google-drive" | GoogleWorkspaceProvider;
+/**
+ * The native OAuth connectors this hook drives. SharePoint (Microsoft Graph)
+ * follows the same popup-and-poll flow as the Google services.
+ */
+export type GoogleConnectorProvider =
+  | "google-drive"
+  | GoogleWorkspaceProvider
+  | "sharepoint";
 
 /** What the Settings page needs from Drive's and Workspace's status shapes. */
 export type GoogleConnectorStatus = {
@@ -62,12 +75,24 @@ const GOOGLE_OPERATIONS: Record<GoogleConnectorProvider, Operation> = {
   "google-drive": "google.drive",
   gmail: "google.gmail",
   "google-calendar": "google.calendar",
+  sharepoint: "microsoft.sharepoint",
 };
 
 function connectorApi(
   provider: GoogleConnectorProvider,
   workspace: string | undefined,
 ) {
+  if (provider === "sharepoint")
+    return {
+      status: () => getSharePointStatus(workspace),
+      start: () => startSharePointOAuth(workspace),
+      cancel: (state: string) => cancelSharePointOAuth(state, workspace),
+      disconnect: () => disconnectSharePoint(workspace),
+      updateSettings: (settings: GoogleConnectorSettings) =>
+        updateSharePointSettings(settings, workspace),
+      setToolEnabled: (name: string, enabled: boolean) =>
+        setSharePointToolEnabled(name, enabled, workspace),
+    };
   if (provider === "google-drive")
     return {
       status: () => getGoogleDriveStatus(workspace),
@@ -214,7 +239,7 @@ export function useGoogleConnector(
         }
       }
       throw new GoogleConnectorFlowError(
-        "Google authorization timed out. Try again.",
+        `${name} authorization timed out. Try again.`,
       );
     } finally {
       if (pending) {

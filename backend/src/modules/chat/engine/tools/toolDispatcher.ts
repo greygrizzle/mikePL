@@ -59,6 +59,10 @@ import {
   executeGoogleDriveToolCall,
 } from "../../../../lib/integrations/googleDrive";
 import {
+  SHAREPOINT_TOOL_PREFIX,
+  executeSharePointToolCall,
+} from "../../../../lib/integrations/sharepoint";
+import {
   type DocStore,
   type DocIndex,
   type TabularCellStore,
@@ -586,6 +590,7 @@ export async function runToolCalls(
 
     const isConnectorTool =
       tc.function.name.startsWith(GOOGLE_DRIVE_TOOL_PREFIX) ||
+      tc.function.name.startsWith(SHAREPOINT_TOOL_PREFIX) ||
       isGoogleWorkspaceTool(tc.function.name) ||
       tc.function.name.startsWith("mcp_");
     if (isConnectorTool) {
@@ -652,6 +657,13 @@ export async function runToolCalls(
                   db,
                   { maxResultChars: mcpResultCharsFor },
                 )
+              : tc.function.name.startsWith(SHAREPOINT_TOOL_PREFIX)
+                ? await executeSharePointToolCall(
+                    connectorOwner,
+                    tc.function.name,
+                    args,
+                    db,
+                  )
               : isGoogleWorkspaceTool(tc.function.name)
                 ? await executeGoogleWorkspaceToolCall(
                     connectorOwner,

@@ -128,8 +128,8 @@ When an organization turns on **Keep work on local models**:
   deployment's own network, or a model declared with `location: "local"` in
   `MIKE_MODEL_CONFIG_JSON` (see [configured models](configured-models.md));
 - no web search, page reading, CourtListener research, Polish legal source,
-  MCP connector or Google Workspace tool is offered there, and a case-law
-  call the model names anyway is not run;
+  MCP connector, Google Workspace or SharePoint tool is offered there, and a
+  case-law or connector call the model names anyway is not run;
 - title, subagent and memory-curation models fall back to the chat model when
   the organization's choice is a cloud model.
 

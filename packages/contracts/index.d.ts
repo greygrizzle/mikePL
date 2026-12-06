@@ -753,6 +753,23 @@ export interface GoogleDriveStatus {
     tools: NativeConnectorTool[];
     redirectUri?: string | null;
 }
+/**
+ * A native Microsoft 365 connector (SharePoint/OneDrive) for one person and
+ * workspace. Read-only: there are no write tools, so no approval settings.
+ */
+export interface MicrosoftConnectorStatus {
+    /** The server has a tenant ID, client ID and client secret. */
+    configured: boolean;
+    available: boolean;
+    schemaReady?: boolean;
+    connected: boolean;
+    scope: string | null;
+    enabled: boolean;
+    grantId?: string;
+    accountEmail?: string;
+    tools: NativeConnectorTool[];
+    redirectUri?: string | null;
+}
 /** What the browser needs to open the Google Picker; never a refresh token. */
 export interface GoogleDrivePickerSession {
     /** Short-lived drive.file access token. */

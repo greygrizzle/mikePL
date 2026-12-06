@@ -39,6 +39,10 @@ vi.mock("../../../../lib/integrations/googleDrive", async importOriginal => ({
   ...await importOriginal<typeof import("../../../../lib/integrations/googleDrive")>(),
   buildGoogleDriveTools: vi.fn(async () => []),
 }));
+vi.mock("../../../../lib/integrations/sharepoint", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../../lib/integrations/sharepoint")>(),
+  buildSharePointTools: vi.fn(async () => []),
+}));
 vi.mock("../../../../lib/integrations/googleWorkspace", async importOriginal => ({
   ...await importOriginal<typeof import("../../../../lib/integrations/googleWorkspace")>(),
   buildGoogleWorkspaceTools: vi.fn(async () => []),
@@ -53,6 +57,7 @@ import { scriptedDb } from "../../../../__tests__/helpers/scriptedDb";
 import { buildUserMcpTools } from "../../../../lib/mcpConnectors";
 import { buildGoogleDriveTools } from "../../../../lib/integrations/googleDrive";
 import { buildGoogleWorkspaceTools } from "../../../../lib/integrations/googleWorkspace";
+import { buildSharePointTools } from "../../../../lib/integrations/sharepoint";
 import { runLLMStream, sanitizeAssistantSseChunk } from "../streaming";
 import { PROJECT_EXTRA_TOOLS } from "../tools/toolSchemas";
 
@@ -288,6 +293,7 @@ it("assembles the person's connectors for the organization a conversation is in"
   expect(buildUserMcpTools).toHaveBeenCalledWith(owner, fake.db);
   expect(buildGoogleDriveTools).toHaveBeenCalledWith(owner, fake.db);
   expect(buildGoogleWorkspaceTools).toHaveBeenCalledWith(owner, fake.db);
+  expect(buildSharePointTools).toHaveBeenCalledWith(owner, fake.db);
   expect(advertisedToolNames()).toContain("mcp_firm_search");
   fake.done();
 });

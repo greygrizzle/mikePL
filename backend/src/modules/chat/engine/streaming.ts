@@ -2,7 +2,10 @@ import { BACKEND_REPORTING_OWNER } from "../../../lib/reportedUpstreamCodes";
 import { AppError } from "../../../lib/appError";
 import { teamOrgIdOf } from "../../../lib/personalOrgs";
 import { webSearchAccountFor, type WebSearchPlan } from "../../../lib/webSearch";
-import { buildGoogleWorkspaceTools } from "../../../lib/integrations/googleWorkspace";
+import {
+  buildGoogleWorkspaceTools,
+  isGoogleWorkspaceTool,
+} from "../../../lib/integrations/googleWorkspace";
 import {
   streamChatWithTools,
   resolveModel,
@@ -27,6 +30,10 @@ import type { Db } from "../../../lib/supabase";
 import type { StreamRunWriteOptions } from "../../../lib/streamRuns";
 import { buildUserMcpTools } from "../../../lib/mcpConnectors";
 import { buildGoogleDriveTools } from "../../../lib/integrations/googleDrive";
+import {
+  buildSharePointTools,
+  SHAREPOINT_TOOL_PREFIX,
+} from "../../../lib/integrations/sharepoint";
 import { COURTLISTENER_TOOLS } from "./tools/courtlistenerTools";
 import {
   isPolishLawTool,
@@ -322,6 +329,21 @@ function throwIfAborted(signal?: AbortSignal) {
   throw err;
 }
 
+/**
+ * Tools whose call leaves the server for an outside service: case law and
+ * the person's connectors. A local-only workspace never advertises them and
+ * refuses them when the model names one from memory.
+ */
+function reachesOutside(name: string): boolean {
+  return (
+    name.startsWith("courtlistener_") ||
+    name.startsWith("mcp_") ||
+    name.startsWith("google_drive_") ||
+    name.startsWith(SHAREPOINT_TOOL_PREFIX) ||
+    isGoogleWorkspaceTool(name)
+  );
+}
+
 export async function runLLMStream(params: {
   apiMessages: unknown[];
   docStore: DocStore;
@@ -500,6 +522,7 @@ export async function runLLMStream(params: {
         ...(await buildUserMcpTools(owner, db)),
         ...(await buildGoogleDriveTools(owner, db)),
         ...(await buildGoogleWorkspaceTools(owner, db)),
+        ...(await buildSharePointTools(owner, db)),
       ];
     })());
   // A subagent's approvals pause its answer, which puts them to the user.
@@ -1084,9 +1107,9 @@ export async function runLLMStream(params: {
           (c) =>
             (allowDocumentMutation || !isDocumentMutatingTool(c.name)) &&
             (!isSubagent || !SUBAGENT_EXCLUDED_TOOL_NAMES.has(c.name)) &&
-            // Named from memory, a case-law call would still reach the
-            // service; a local-only workspace sends it nowhere.
-            (!keepsWorkLocal || !c.name.startsWith("courtlistener_")) &&
+            // Named from memory, a case-law or connector call would still
+            // reach the service; a local-only workspace sends it nowhere.
+            (!keepsWorkLocal || !reachesOutside(c.name)) &&
             (includePolishLawTools || !isPolishLawTool(c.name)),
         );
         const webCalls = permittedCalls.filter((c) => webToolNames.has(c.name));

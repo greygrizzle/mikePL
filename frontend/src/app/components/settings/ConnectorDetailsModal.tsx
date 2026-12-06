@@ -63,7 +63,8 @@ export function ConnectorDetailsModal({
     onCancelReconnect?: () => void;
     onDelete: () => void;
     onToolEnabled: (toolId: string, enabled: boolean) => void;
-    onReadOnly: (enabled: boolean) => void;
+    /** Omitted for a connector without write tools, which has no setting. */
+    onReadOnly?: (enabled: boolean) => void;
     onRequireWriteApproval?: (enabled: boolean) => void;
 }) {
     // The picked section is stored against the connector it was picked for, so
@@ -139,6 +140,7 @@ export function ConnectorDetailsModal({
                                 </div>
                             )}
                             {actions}
+                            {onReadOnly && (
                             <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <p id={`read-only-${connector.id}`} className="text-sm font-medium text-gray-700">
@@ -158,6 +160,7 @@ export function ConnectorDetailsModal({
                                     onCheckedChange={onReadOnly}
                                 />
                             </div>
+                            )}
                             {!connector.readOnly &&
                                 connector.requireWriteApproval !== undefined &&
                                 onRequireWriteApproval && (

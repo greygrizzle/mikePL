@@ -24,6 +24,19 @@ import {
 } from "../../lib/integrations/googleDrive";
 import { GoogleDriveUserError } from "../../lib/integrations/googleDriveHttp";
 import { ConnectorSetupError } from "../../lib/mcp/errors";
+import {
+    cancelMicrosoftOAuth,
+    completeMicrosoftOAuth,
+    disconnectMicrosoft,
+    setMicrosoftToolEnabled,
+    startMicrosoftOAuth,
+    updateMicrosoftSettings,
+} from "../../lib/integrations/microsoftAuth";
+import { MicrosoftUserError } from "../../lib/integrations/microsoftHttp";
+import {
+    getSharePointStatus,
+    isSharePointTool,
+} from "../../lib/integrations/sharepoint";
 
 import crypto from "crypto";
 import { Router, type Request, type Response } from "express";
@@ -255,7 +268,8 @@ function warnGoogleRoute(
 ): void {
     if (
         !(error instanceof GoogleDriveUserError) &&
-        !(error instanceof GoogleWorkspaceError)
+        !(error instanceof GoogleWorkspaceError) &&
+        !(error instanceof MicrosoftUserError)
     ) {
         reportError(withKind(error, kind, label), {
             level: "warning",
@@ -914,7 +928,7 @@ userRouter.post(
 // Google may return to a separate API origin that cannot receive the web
 // session cookie. Relay only OAuth parameters to our fixed frontend gateway;
 // completion there requires the same authenticated Mike user who started it.
-for (const provider of ["google-drive", "gmail", "google-calendar"]) {
+for (const provider of ["google-drive", "gmail", "google-calendar", "sharepoint"]) {
     userRouter.get(`/integrations/${provider}/oauth/callback`, (req, res) => {
         const finish = new URL(
             frontendUrl(`/api/user/integrations/${provider}/oauth/finish`),
@@ -1763,6 +1777,207 @@ userRouter.get(
             buildContentDisposition("attachment", result.filename),
         );
         res.send(result.body);
+    }),
+);
+
+// ---------------------------------------------------------------------------
+// Native SharePoint/OneDrive integration (Microsoft Graph, the firm's own
+// Entra ID tenant). Read-only; one grant per person and workspace. The OAuth
+// callback relay is shared with the Google integrations above.
+// ---------------------------------------------------------------------------
+
+const SHAREPOINT_PATH = "/integrations/sharepoint";
+const sharePointCallback = (req: Parameters<typeof backendPublicUrl>[0]) =>
+    `${backendPublicUrl(req)}/user${SHAREPOINT_PATH}/oauth/callback`;
+
+// GET /user/integrations/sharepoint
+userRouter.get(SHAREPOINT_PATH, requireAuth, async (req, res) => {
+    setOperation("microsoft.sharepoint");
+    const owner = await connectorOwner(req, res);
+    if (!owner) return;
+    try {
+        let redirectUri: string | null = null;
+        try {
+            redirectUri = sharePointCallback(req);
+        } catch {
+            redirectUri = null;
+        }
+        res.json({
+            ...(await getSharePointStatus(owner, createServerSupabase())),
+            redirectUri,
+        });
+    } catch (err) {
+        sendInternalError(
+            res,
+            withKind(err, "db.query_failed", "SharePoint status could not be loaded"),
+        );
+    }
+});
+
+// POST /user/integrations/sharepoint/oauth/start
+userRouter.post(`${SHAREPOINT_PATH}/oauth/start`, requireAuth, async (req, res) => {
+    setOperation("microsoft.sharepoint");
+    const owner = await connectorOwner(req, res);
+    if (!owner) return;
+    try {
+        res.json(
+            await startMicrosoftOAuth(
+                "sharepoint",
+                owner,
+                sharePointCallback(req),
+                createServerSupabase(),
+            ),
+        );
+    } catch (err) {
+        // Only the repo-authored setup instructions reach the browser.
+        if (err instanceof ConnectorSetupError)
+            return void res.status(400).json({ code: err.code, detail: err.message });
+        warnGoogleRoute("[sharepoint] oauth start failed", err, "microsoft.auth_failed", {
+            userId: owner.userId,
+        });
+        res.status(400).json({
+            detail: "SharePoint authorization could not be started.",
+        });
+    }
+});
+
+// GET /user/integrations/sharepoint/oauth/finish
+userRouter.get(`${SHAREPOINT_PATH}/oauth/finish`, requireAuth, async (req, res) => {
+    setOperation("microsoft.sharepoint");
+    const nonce = crypto.randomBytes(16).toString("base64");
+    const state = typeof req.query.state === "string" ? req.query.state : "";
+    const code = typeof req.query.code === "string" ? req.query.code : "";
+    const error = typeof req.query.error === "string" ? req.query.error : undefined;
+    try {
+        if (error) throw new Error("authorization was not granted");
+        if (!state || !code)
+            throw new Error("OAuth callback is missing state or code.");
+        await completeMicrosoftOAuth(
+            "sharepoint",
+            res.locals.userId,
+            state,
+            code,
+            createServerSupabase(),
+        );
+        res.set(mcpOAuthPopupHeaders(nonce))
+            .type("html")
+            .send(mcpOAuthPopupHtml({ success: true, connectorId: "sharepoint" }, nonce));
+    } catch (err) {
+        // A consent the user (or a tenant policy) denied is not an event.
+        if (!error)
+            warnGoogleRoute("[sharepoint] oauth callback failed", err, "microsoft.auth_failed", {
+                hasCode: !!code,
+            });
+        else console.warn("[sharepoint] oauth callback denied", { hasCode: !!code });
+        res.status(400)
+            .set(mcpOAuthPopupHeaders(nonce))
+            .type("html")
+            .send(
+                mcpOAuthPopupHtml(
+                    {
+                        success: false,
+                        detail:
+                            err instanceof MicrosoftUserError
+                                ? err.message
+                                : "SharePoint authorization could not be completed. Return to Mike and try again.",
+                    },
+                    nonce,
+                ),
+            );
+    }
+});
+
+// DELETE /user/integrations/sharepoint
+userRouter.delete(SHAREPOINT_PATH, requireAuth, async (req, res) => {
+    setOperation("microsoft.sharepoint");
+    const owner = await connectorOwner(req, res);
+    if (!owner) return;
+    try {
+        await disconnectMicrosoft("sharepoint", owner, createServerSupabase());
+        res.status(204).end();
+    } catch (err) {
+        sendInternalError(
+            res,
+            withKind(err, "db.query_failed", "SharePoint could not be disconnected"),
+        );
+    }
+});
+
+// PATCH /user/integrations/sharepoint — { enabled? }
+userRouter.patch(
+    SHAREPOINT_PATH,
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("microsoft.sharepoint");
+        if (typeof req.body?.enabled !== "boolean")
+            return void res.status(400).json({ detail: "enabled must be a boolean." });
+        const owner = await connectorOwner(req, res);
+        if (!owner) return;
+        const db = createServerSupabase();
+        try {
+            await updateMicrosoftSettings("sharepoint", owner, { enabled: req.body.enabled }, db);
+            res.json(await getSharePointStatus(owner, db));
+        } catch (err) {
+            warnGoogleRoute("[sharepoint] settings update failed", err, "db.query_failed", {
+                userId: owner.userId,
+            });
+            res.status(409).json({
+                detail: "SharePoint settings could not be saved. Reload and try again.",
+            });
+        }
+    }),
+);
+
+// PATCH /user/integrations/sharepoint/tools/:toolName — { enabled }
+userRouter.patch(
+    `${SHAREPOINT_PATH}/tools/:toolName`,
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("microsoft.sharepoint");
+        if (typeof req.body?.enabled !== "boolean")
+            return void res.status(400).json({ detail: "enabled must be a boolean." });
+        const toolName = String(req.params.toolName);
+        if (!isSharePointTool(toolName))
+            return void res.status(404).json({ detail: "Unknown SharePoint tool." });
+        const owner = await connectorOwner(req, res);
+        if (!owner) return;
+        const db = createServerSupabase();
+        try {
+            await setMicrosoftToolEnabled("sharepoint", owner, toolName, req.body.enabled, db);
+            res.json(await getSharePointStatus(owner, db));
+        } catch (err) {
+            warnGoogleRoute("[sharepoint] tool update failed", err, "db.query_failed", {
+                userId: owner.userId,
+            });
+            res.status(409).json({
+                detail: "SharePoint tool settings could not be saved. Reload and try again.",
+            });
+        }
+    }),
+);
+
+// Cancel only this user's pending attempt; never disconnect an existing grant.
+userRouter.post(
+    `${SHAREPOINT_PATH}/oauth/cancel`,
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("microsoft.sharepoint");
+        const state = req.body?.state;
+        if (typeof state !== "string" || !/^[A-Za-z0-9_-]{32}$/.test(state))
+            return void res
+                .status(400)
+                .json({ detail: "Invalid SharePoint authorization attempt." });
+        const owner = await connectorOwner(req, res);
+        if (!owner) return;
+        try {
+            await cancelMicrosoftOAuth("sharepoint", owner, state, createServerSupabase());
+            res.status(204).end();
+        } catch (error) {
+            sendInternalError(
+                res,
+                withKind(error, "db.query_failed", "SharePoint authorization could not be cancelled"),
+            );
+        }
     }),
 );
 
