@@ -108,6 +108,8 @@ describe("streamWithProvider with pseudonymization", () => {
       await request.runTools!([search]);
       const judgments = { id: "t3", name: "pl_law_search_judgments", input: { query: "[PESEL_1]" } };
       await request.runTools!([judgments]);
+      const register = { id: "t4", name: "pl_registry_vat_whitelist", input: { nip: "[NIP_1]" } };
+      await request.runTools!([register]);
       return { fullText: "" };
     });
 
@@ -123,6 +125,10 @@ describe("streamWithProvider with pseudonymization", () => {
     ]);
     expect(runTools.mock.calls[2][0]).toEqual([
       { id: "t3", name: "pl_law_search_judgments", input: { query: "[PESEL_1]" } },
+    ]);
+    // A register lookup needs the number itself and sends it only to the register that holds it.
+    expect(runTools.mock.calls[3][0]).toEqual([
+      { id: "t4", name: "pl_registry_vat_whitelist", input: { nip: NIP } },
     ]);
     expect(toolResult).toBe("Found: NIP [NIP_1], PESEL [PESEL_1]");
   });

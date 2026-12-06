@@ -113,6 +113,16 @@ describe("runLLMStream in a workspace that keeps its work local", () => {
     }
   });
 
+  it("offers no Polish registers either", async () => {
+    vi.stubEnv("POLISH_REGISTRIES", "true");
+    try {
+      await runLLMStream({ ...baseParams(), apiKeys: { localOnly: true } });
+      expect(toolNames().some((name) => name.startsWith("pl_registry_"))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("still offers them in a standard workspace", async () => {
     await runLLMStream({ ...baseParams(), model: "gemini-3.8-flash", webSearch: "brave", apiKeys: { brave: "k" } });
     expect(toolNames()).toContain("web_search");
@@ -153,6 +163,51 @@ describe("runLLMStream with the Polish legal sources", () => {
     try {
       await runLLMStream({ ...params(), includePolishLawTools: false });
       expect(toolNames().some((name) => name.startsWith("pl_law_"))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("runLLMStream with the Polish registers", () => {
+  const params = () => ({ ...baseParams(), model: "gemini-3.8-flash", apiKeys: {} });
+
+  it("offers them, with their instructions, when the deployment turns them on", async () => {
+    vi.stubEnv("POLISH_REGISTRIES", "true");
+    try {
+      await runLLMStream(params());
+      expect(toolNames()).toEqual(expect.arrayContaining(["pl_registry_krs", "pl_registry_vat_whitelist"]));
+      expect(toolNames().some((name) => name.startsWith("pl_law_"))).toBe(false);
+      expect(streamChatWithTools.mock.calls[0]![0].systemPrompt).toContain("POLISH PUBLIC REGISTERS");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("neither offers nor runs them otherwise", async () => {
+    vi.stubEnv("POLISH_LEGAL_SOURCES", "true");
+    streamChatWithTools.mockImplementationOnce(async (call) => {
+      await call.runTools?.([
+        { id: "r1", name: "pl_registry_krs", input: { krs: "0000019193" } },
+        { id: "d1", name: "read_document", input: { doc_id: "doc-0" } },
+      ]);
+      return { fullText: "" };
+    });
+    try {
+      await runLLMStream(params());
+      expect(toolNames().some((name) => name.startsWith("pl_registry_"))).toBe(false);
+      expect(streamChatWithTools.mock.calls[0]![0].systemPrompt).not.toContain("POLISH PUBLIC REGISTERS");
+      expect(runToolCalls.mock.calls[0]![0].map((c) => c.function.name)).toEqual(["read_document"]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("leaves them out of surfaces that ask for none", async () => {
+    vi.stubEnv("POLISH_REGISTRIES", "true");
+    try {
+      await runLLMStream({ ...params(), includePolishRegistryTools: false });
+      expect(toolNames().some((name) => name.startsWith("pl_registry_"))).toBe(false);
     } finally {
       vi.unstubAllEnvs();
     }

@@ -158,6 +158,41 @@ przestrzeni „tylko modele lokalne”. Przy włączonej pseudonimizacji dostaj�
 tokeny, nie identyfikatory. Szczegóły:
 [Polish legal sources](../polish-legal-sources.md).
 
+### Rejestry: KRS i biała lista VAT
+
+`POLISH_REGISTRIES=true` (niezależnie od źródeł prawa) daje asystentowi:
+
+- odpis z KRS: dane podmiotu, sposób reprezentacji, organy według funkcji,
+  prokura, kapitał, ostatnie złożone sprawozdanie finansowe, wzmianki z
+  działów 4 i 6 (zaległości, egzekucja, likwidacja, upadłość, połączenia);
+  z parametrem `as_of` stan po ostatnim wpisie dokonanym do wskazanego dnia,
+  np. sposób reprezentacji w dniu podpisania umowy;
+- białą listę podatników VAT na wskazany dzień: status VAT, daty i podstawy
+  wykreślenia lub odmowy rejestracji, rachunki, a dla pary NIP i rachunek
+  odpowiedź, czy rachunek jest w wykazie (także rachunki wirtualne).
+  Asystent podaje `request_id` jako dowód sprawdzenia.
+
+Ograniczenia:
+
+- Otwarte API KRS maskuje imiona, nazwiska i PESEL osób fizycznych. Asystent
+  podaje członków organów tylko według funkcji i odsyła do odpisu z
+  wyszukiwarki KRS.
+- Wpis w KRS często tylko ujawnia zmianę (np. powołanie członka zarządu
+  działa od uchwały), więc asystent wskazuje numery i daty wpisów, na których
+  się opiera.
+- Biała lista stoi za zabezpieczeniem antybotowym. W testach z centrum
+  danych odpowiadała na pierwsze zapytania, a po krótkiej serii blokowała
+  sieć na pewien czas. Gdy lista odmówi, asystent mówi, że nie mógł jej
+  sprawdzić, i podaje adres wyszukiwarki MF, a backend przez 5 minut nie
+  pyta jej ponownie. Sprawdź działanie z sieci, w której stoi wdrożenie.
+- CRBR, KRZ i REGON (GUS) nie są jeszcze obsługiwane.
+
+Zapytanie do rejestru zawiera numer KRS, NIP, REGON lub rachunek, więc
+narzędzia nie działają w przestrzeni „tylko modele lokalne”. Przy włączonej
+pseudonimizacji dostają prawdziwy numer (token nic rejestrowi nie mówi), a
+odpowiedź rejestru jest pseudonimizowana przed wysłaniem do modelu.
+Szczegóły: [Polish public registers](../polish-registries.md).
+
 ## Rozliczalność
 
 - Każda tura czatu ma w dzienniku audytu (`chat.message`) pole
